@@ -22,6 +22,13 @@ Needs a JDK 21 or newer (`javac` and `jar` on PATH). The output targets Java 21.
 
 Both produce `build/cf-server-packer.jar`.
 
+## Quick start: run.ps1
+
+Edit the `$Modpack` link at the top of [run.ps1](run.ps1), then run `.\run.ps1`. It builds
+the jar if needed, uses the API key saved for your Windows user, and tries the listed Java
+installs until one matches the pack's Minecraft version. `$ExtraArgs` takes any of the
+options below.
+
 ## Usage
 
 ```
