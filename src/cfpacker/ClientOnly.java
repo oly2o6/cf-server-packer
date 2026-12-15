@@ -61,7 +61,7 @@ public final class ClientOnly {
                         : http.getTextOnce(raw, java.time.Duration.ofSeconds(15), "Authorization", "Bearer " + token.strip());
                 if (body.isBlank() || body.stripLeading().startsWith("<")) throw new IOException("not a clientonly list");
                 ClientOnly c = parse(body.lines().toList());
-                System.out.println("clientonly: " + c.size() + " pattern(s) from " + raw);
+                System.out.println("clientonly: " + c.summary() + " from " + raw);
                 return c;
             } catch (IOException | RuntimeException e) {
                 System.out.println("clientonly: could not fetch " + raw + " (" + e.getMessage() + "); using the local copy");
@@ -73,7 +73,7 @@ public final class ClientOnly {
             if (beside != null && Files.isRegularFile(beside)) file = beside;
         }
         ClientOnly c = load(file);
-        System.out.println("clientonly: " + c.size() + " pattern(s) from " + file.toAbsolutePath());
+        System.out.println("clientonly: " + c.summary() + " from " + file.toAbsolutePath());
         return c;
     }
 
@@ -100,10 +100,43 @@ public final class ClientOnly {
             if (hash >= 0) line = line.substring(0, hash);
             line = line.strip();
             if (line.isEmpty()) continue;
+            if (line.regionMatches(true, 0, REMOVE, 0, REMOVE.length())) {
+                String p = removePath(line.substring(REMOVE.length()));
+                if (p == null) {
+                    System.out.println("clientonly: ignoring '" + line + "' (needs a path inside the server folder, like "
+                            + REMOVE + " config/fancymenu)");
+                } else if (!c.removePaths.contains(p)) {
+                    c.removePaths.add(p);
+                }
+                continue;
+            }
             c.lines.add(line);
             c.matchers.add(matcher(line));
         }
         return c;
+    }
+
+    /** Prefix of a line naming a file or folder to delete from the server. */
+    static final String REMOVE = "remove:";
+
+    private final List<String> removePaths = new ArrayList<>();
+
+    /**
+     * Normalises the path of a "remove:" line: forward slashes, no leading or trailing slash.
+     * Null if it is empty, absolute, or climbs out of the server folder.
+     */
+    static String removePath(String s) {
+        String p = s.strip().replace('\\', '/').replaceAll("/+", "/").replaceAll("^/|/$", "");
+        if (p.isEmpty() || p.contains(":")) return null;
+        for (String seg : p.split("/")) {
+            if (seg.equals("..") || seg.equals(".") || seg.isBlank()) return null;
+        }
+        return p;
+    }
+
+    /** Server-relative files and folders to delete, from the "remove:" lines, in file order. */
+    public List<String> removePaths() {
+        return List.copyOf(removePaths);
     }
 
     static Predicate<String> matcher(String line) {
@@ -162,5 +195,9 @@ public final class ClientOnly {
 
     public int size() {
         return matchers.size();
+    }
+
+    String summary() {
+        return size() + " pattern(s), " + removePaths.size() + " path(s) to remove";
     }
 }

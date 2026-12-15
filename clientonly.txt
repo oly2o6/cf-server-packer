@@ -25,10 +25,82 @@
 #       OptiFine_1.12.2_HD_U_G5.jar  an EXACT file name (ends in .jar).
 #       *zoom*                       a WILDCARD pattern for the whole file name:
 #                                    '*' = any characters, '?' = one character.
+#   - A line starting with "remove:" is not a mod: it names a file or folder,
+#     relative to the server folder, that is deleted before zipping, e.g.
+#       remove: config/fancymenu
+#     resourcepacks, shaderpacks and options.txt are always removed.
 #
-# This file is passed with --clientonly <path>; ./clientonly.txt is the default
-# and must exist (it may be empty). A name that is too broad removes a mod the
-# server needs; the boot test will usually (not always) catch that.
+# The packer downloads this file from GitHub on every run, so edits pushed to
+# the main branch reach everyone at once. ./clientonly.txt (or the copy next
+# to the jar) is only used when GitHub can't be reached. A name that is too
+# broad removes a mod the server needs; the boot test will usually (not
+# always) catch that.
+
+# ---- files and folders the server doesn't need --------------------------------
+remove: config/fancymenu
+remove: kubejs/assets
+
+# ---- backup mods (hosting provides backups) ------------------------------------
+advancedbackups
+advancedbackupspatch
+aromabackup
+aromabackups3
+autobackup
+backup_manager_k
+backup_manager_list
+backup-scripts
+backupmanager
+backupmod
+backups
+barusikozako
+barusikozako_web
+better_backups
+bkups*
+BTFU
+chronosbackups
+cloudbackup
+config-backuper
+configcloudbackuper
+controlplusbackup
+dnbackup
+EzBackup
+fastback
+foldbackup
+fred_backup
+ftbbackups
+ftbbackups2
+ftbbackups3
+gobackup
+GTNH-Backup-Control
+hbackup
+hourglass-backups
+instantbackup
+justenoughbackups
+kbackup
+lemon-quick-backup
+minebackup
+minimalbackup
+openbackup
+playerbackup
+Project.Essentials.Backup
+QuickBakcupMulti
+quickbackupmulti
+questingbackup
+safekeep
+savemysaves
+ServerTools-BACKUP
+simplebackup
+simplebackups
+simpleplayerdatabackups
+textile_backup
+tickless-backups
+TooManyBackups
+universal_save_backup
+worldbackup-*              # Fast Async Backups; not "world_backup.jar", an unrelated horror mod
+x-backup
+zakobakadsl
+
+# ---- client-only mods -----------------------------------------------------------
 
 0Pack2Reload
 acceleratedrendering

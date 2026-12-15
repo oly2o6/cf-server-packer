@@ -64,6 +64,17 @@ THE CLIENT-ONLY MOD LIST
   so everyone always uses the latest version. If GitHub can't be reached, the
   clientonly.txt in this folder is used instead (the log says which one).
   To change the list for everyone, edit it on GitHub.
+  It holds:
+    - client-only mods and backup mods (removed from the server), one name per line
+    - "remove:" lines: files or folders deleted from the server before zipping,
+      e.g.  remove: config/fancymenu
+  The comments at the top of the file explain the line formats.
+
+MODPACKS WITH THIRD-PARTY DOWNLOADS DISABLED
+  These work like any other pack: the packer fetches the pack file (and any
+  blocked mods) by itself. If it ever can't, it prints the file's link:
+  download it in a browser, put it in the "blocked-mods" folder next to
+  pack.bat (or just leave it in your Downloads folder), and run again.
 
 LOGS
   Everything shown on screen is saved to logs\pack_<date>_<time>.log, including

@@ -90,7 +90,8 @@ easy to change; say which you want different.
     `transliterationlib`, `watermedia`, ...) are removed too; if a server-side mod in some
     pack needs one, that pack's boot test fails and the library needs taking off the list.
 14. **clientonly is not applied to the client-only *folders*.** `resourcepacks/`,
-    `shaderpacks/` and `options.txt` are always removed regardless of the list.
+    `shaderpacks/` and `options.txt` are always removed regardless of the list; further
+    paths come from its `remove:` lines (item 40).
 
 ## Server files
 
@@ -201,10 +202,6 @@ easy to change; say which you want different.
       make. Chrome decodes them pixel-identical to the PNG. If the logo can't be decoded
       (Java reads PNG, JPEG, GIF and BMP, not WebP), the thumbnail is tried; failing
       that, the original file is kept as `icon.<ext>` with a warning.
-38. **pack.bat runs with `--verbose`**, so the whole Minecraft console from the boot test
-    is shown and saved in the pack log (lines starting `  | `). Without `--verbose` only
-    a progress line every 30 s is shown and the console is kept only in the work
-    folder's `boot-test.log`, which is deleted after a successful run.
 35. **Theme rules:** yellow when the name contains "All the Mods" or "ATM<number>", or an
     author is ATMTeam/AllTheMods; blue when the name or an author mentions LunaPixel,
     Technic or Tekkit, the name has "FTB" as a word, or an author starts with FTB or is
@@ -219,3 +216,35 @@ easy to change; say which you want different.
     The log says which was used. The fetched copy is not saved over the local one, so
     local edits are never overwritten. Because the repo is public, anyone can read the
     list (no secrets belong in it).
+38. **pack.bat runs with `--verbose`**, so the whole Minecraft console from the boot test
+    is shown and saved in the pack log (lines starting `  | `). Without `--verbose` only
+    a progress line every 30 s is shown and the console is kept only in the work
+    folder's `boot-test.log`, which is deleted after a successful run.
+
+## Later additions
+
+39. **Blocked modpacks.** When the modpack's own client zip or server pack has no download
+    URL (third-party downloads disabled; 63 of the 500 most-downloaded packs at the time),
+    it goes through the same chain as blocked mods (item 7): blocked-mods folder,
+    Downloads, Modrinth, then the CurseForge CDN, checked against CurseForge's SHA-1.
+    `--no-cdn` turns the CDN step off here too. If all fail, the run stops with exit 4 and
+    the file's page link.
+40. **`remove:` lines in clientonly.txt** name files or folders (relative to the server
+    folder) to delete before zipping, e.g. `remove: config/fancymenu`. They live in the
+    shared list so the team can add paths without a new jar. Paths that are absolute or
+    contain `..` are ignored with a message. resourcepacks, shaderpacks and options.txt
+    stay built in. Another copy of the packer that reads this list sees a `remove:` line
+    as a mod name that matches no jar, so it is harmless there.
+41. **Backup mods are on the clientonly list** (they are server mods, but hosting
+    provides backups). Taken from a CurseForge search for "backup" with each mod's real
+    jar name; it includes world, server and config backup mods. Gameplay mods that only
+    mention backups (death/inventory restore such as Death Backup, Inventory Backups and
+    DoomRecover; pet and dragon backups) are not included, and neither are generic names
+    like `restore` or `recovery`. `worldbackup-*` is a wildcard because the plain name
+    would also hit `world_backup.jar`, an unrelated horror mod.
+42. **One loader installer per zip.** Server packs sometimes ship their own installer
+    (ATM10: `neoforge-21.1.268-installer.jar`). Any `forge/neoforge/quilt/fabric ...
+    installer*.jar`, `installer.jar` or Fabric server launcher in the server-folder root
+    is deleted before the uniformly named one is added, so `start.sh` and the zip agree on
+    a single installer. The pack's own start scripts (`startserver.sh` etc.) still stay
+    (item 17).

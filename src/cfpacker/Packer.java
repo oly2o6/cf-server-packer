@@ -3,6 +3,7 @@ package cfpacker;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -98,7 +99,7 @@ final class Packer {
         Files.createDirectories(server);
 
         Path clientZip = downloads.resolve("client.zip");
-        downloadProjectFile(file, clientZip, "client pack");
+        downloadProjectFile(mod, file, clientZip, "client pack");
         String manifestText = Files2.readEntry(clientZip, "manifest.json");
         if (manifestText == null) throw new PackException(PackException.REMOTE, "The client pack has no manifest.json");
         Map<String, Object> manifest = Json.obj(Json.parse(manifestText));
@@ -118,7 +119,7 @@ final class Packer {
         if (serverPackId > 0) {
             Map<String, Object> sp = cf.getFile(modId, serverPackId);
             Path spZip = downloads.resolve("server.zip");
-            downloadProjectFile(sp, spZip, "server pack");
+            downloadProjectFile(mod, sp, spZip, "server pack");
             String top = Files2.commonTopFolder(spZip);
             String spManifestText = Files2.readEntry(spZip, top + "manifest.json");
             Map<String, Object> spManifest = null;
@@ -159,11 +160,16 @@ final class Packer {
         }
 
         // 5. strip client-only content
-        for (String p : List.of("resourcepacks", "shaderpacks", "options.txt")) {
-            Path x = server.resolve(p);
-            if (Files.exists(x)) {
+        List<String> strip = new ArrayList<>(List.of("resourcepacks", "shaderpacks", "options.txt"));
+        for (String p : clientOnly.removePaths()) if (!strip.contains(p)) strip.add(p);
+        Path root = server.toAbsolutePath().normalize();
+        for (String p : strip) {
+            Path x = root.resolve(p).normalize();
+            if (!x.startsWith(root) || x.equals(root)) continue;
+            if (Files.exists(x, LinkOption.NOFOLLOW_LINKS)) {
+                boolean dir = Files.isDirectory(x, LinkOption.NOFOLLOW_LINKS);
                 Files2.deleteTree(x);
-                System.out.println("Removed client-only " + p);
+                System.out.println("Removed " + p + (dir ? "/" : ""));
             }
         }
 
@@ -255,11 +261,24 @@ final class Packer {
         return o == null || o.isBlank() ? "overrides" : o.replace('\\', '/').replaceAll("^/+|/+$", "");
     }
 
-    private void downloadProjectFile(Map<String, Object> f, Path dest, String what) throws IOException {
+    private void downloadProjectFile(Map<String, Object> mod, Map<String, Object> f, Path dest, String what) throws IOException {
         String url = Json.str(f, "downloadUrl");
         if (url == null) {
-            throw new PackException(PackException.REMOTE, "CurseForge gives no download URL for the " + what + " "
-                    + Json.str(f, "fileName") + " (the author disabled third-party downloads)");
+            // third-party downloads disabled for the pack itself: same chain as blocked mods
+            String fileName = Json.str(f, "fileName");
+            long id = Json.num(f, "id", 0);
+            String page = "https://www.curseforge.com/minecraft/" + slugPath(mod) + "/files/" + id;
+            System.out.println("The " + what + " " + fileName + " is blocked from API download (the author disabled "
+                    + "third-party downloads)");
+            BlockedMods bm = new BlockedMods(http, o.blockedDir.toAbsolutePath(), o.downloadsDir, !o.noCdn);
+            List<BlockedMods.Blocked> left = bm.resolve(List.of(
+                    new BlockedMods.Blocked(Json.str(mod, "name") + " (" + what + ")", fileName, id, CurseForge.sha1(f), dest, page)));
+            if (!left.isEmpty()) {
+                throw new PackException(PackException.MISSING_FILES, "Could not get the " + what + " " + fileName
+                        + ". Download it in a browser from " + page + " and put it in " + o.blockedDir.toAbsolutePath()
+                        + " (or leave it in your Downloads folder), then rerun.");
+            }
+            return;
         }
         System.out.println("Downloading " + what + " " + Json.str(f, "fileName") + " ...");
         try {

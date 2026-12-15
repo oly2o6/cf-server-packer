@@ -132,6 +132,8 @@ No working bash means exit code 5 and no zip.
      Every source is checked against CurseForge's SHA-1. Anything still missing is listed
      with a browser download link, and the run stops before the boot test (exit code 4)
      unless `--allow-missing` is given.
+   - The same chain is used for the modpack's own client zip or server pack when its
+     author has disabled third-party downloads.
 
 ### Blocked mods by hand
 
@@ -140,10 +142,12 @@ printed link in a browser, download the file, and either drop it in `./blocked-m
 just leave it in your Downloads folder, then rerun. Files in `blocked-mods/` are reused
 by every later pack that needs the same file.
 5. **Remove client-only things:** jars in `mods/` matching the clientonly list (whether
-   from the manifest, the server pack or overrides), and `resourcepacks/`, `shaderpacks/`,
-   `options.txt`.
+   from the manifest, the server pack or overrides; this includes backup mods), and
+   `resourcepacks/`, `shaderpacks/`, `options.txt`, plus every path on a `remove:` line of
+   the list (currently `config/fancymenu` and `kubejs/assets`).
 6. **Add server files:** the Forge / NeoForge / Quilt installer, or Fabric's server
-   launcher; a `start.sh`; `jvm_args.txt`; and `eula.txt` with `eula=true` (the EULA is
+   launcher (any installer the server pack shipped is removed first, so there is exactly
+   one); a `start.sh`; `jvm_args.txt`; and `eula.txt` with `eula=true` (the EULA is
    accepted on your behalf).
 7. **Boot test:** the folder is copied to `<work>/boot-test/`, the copy's
    `server.properties` gets a free port, and `start.sh` is run. When the server prints
