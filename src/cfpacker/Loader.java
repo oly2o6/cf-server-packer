@@ -99,6 +99,14 @@ public final class Loader {
         return "libraries/net/neoforged/neoforge/" + version + "/unix_args.txt";
     }
 
+    private static final Pattern LOADER_INSTALLER = Pattern.compile(
+            "(?i)((neo)?forge|quilt|fabric)[-_.].*installer.*\\.jar|installer\\.jar|fabric-server.*launch.*\\.jar");
+
+    /** A loader installer or Fabric launcher jar, by file name (server-folder root only). */
+    static boolean isLoaderInstaller(String fileName) {
+        return LOADER_INSTALLER.matcher(fileName).matches();
+    }
+
     private String installerName() {
         return switch (type) {
             case FORGE -> "forge-installer.jar";
@@ -111,6 +119,17 @@ public final class Loader {
     /** Downloads the installer (or Fabric's server launcher) into the server folder. */
     public void downloadServerFiles(Http http, Path serverDir) throws IOException {
         Path dest = serverDir.resolve(installerName());
+        // a server pack may ship its own installer (ATM10: neoforge-21.1.268-installer.jar);
+        // ours replaces it so the zip has exactly one
+        try (var s = Files.list(serverDir)) {
+            for (Path p : s.filter(Files::isRegularFile).toList()) {
+                String n = p.getFileName().toString();
+                if (isLoaderInstaller(n)) {
+                    Files.delete(p);
+                    System.out.println("Removed the server pack's own loader file " + n + " (replaced by " + installerName() + ")");
+                }
+            }
+        }
         switch (type) {
             case FORGE -> {
                 String base = "https://maven.minecraftforge.net/net/minecraftforge/forge/";
