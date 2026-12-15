@@ -193,8 +193,18 @@ easy to change; say which you want different.
     - Tags: CurseForge's categories as they are. They can include tags your form doesn't
       use (Dimensional Cultivation also has "Quests").
     - Setup Notes: left empty. Hero and Spotlight images: not produced, as asked.
-    - Icon Image: the CurseForge logo at full size, in CurseForge's format (usually PNG;
-      your form's example is a 400x400 WebP, so it may need converting).
+    - Icon Image: `icon.webp`, the CurseForge logo centre-cropped to a square and scaled to
+      400x400 (halving steps, then bicubic). It is lossless WebP from a small built-in
+      encoder (subtract-green and predictor transforms, Huffman-coded literals; no
+      LZ77 or colour cache), so the packer still needs no libraries. Files are about
+      100-250 KB, roughly two thirds the size of the PNG and bigger than `cwebp` would
+      make. Chrome decodes them pixel-identical to the PNG. If the logo can't be decoded
+      (Java reads PNG, JPEG, GIF and BMP, not WebP), the thumbnail is tried; failing
+      that, the original file is kept as `icon.<ext>` with a warning.
+38. **pack.bat runs with `--verbose`**, so the whole Minecraft console from the boot test
+    is shown and saved in the pack log (lines starting `  | `). Without `--verbose` only
+    a progress line every 30 s is shown and the console is kept only in the work
+    folder's `boot-test.log`, which is deleted after a successful run.
 35. **Theme rules:** yellow when the name contains "All the Mods" or "ATM<number>", or an
     author is ATMTeam/AllTheMods; blue when the name or an author mentions LunaPixel,
     Technic or Tekkit, the name has "FTB" as a word, or an author starts with FTB or is

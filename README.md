@@ -33,8 +33,9 @@ instruction sheet shipped in that package.
   to save the key on the PC so you are only asked once).
 - It finds the right Java for the pack by itself among the Javas installed on the PC.
 - The server zip appears in `output\` (the folder opens when it's done).
-- Everything shown on screen is also saved to `logs\pack_<date>_<time>.log`. Send that file
-  when asking for help with a failed pack.
+- Everything shown on screen is also saved to `logs\pack_<date>_<time>.log`, including the
+  full Minecraft server console from the boot test (pack.bat runs with `--verbose`). Send
+  that file when asking for help with a failed pack.
 - At the end it asks whether to pack another modpack.
 
 The PC needs: a JDK 21 or newer (to build and run the packer), the Java version each pack
@@ -156,7 +157,8 @@ by every later pack that needs the same file.
 9. **Payload folder** `<output>/<ModpackName>_payload/` (not zipped), for the resource
    library: `payload.txt` and `payload.json` with Slug, Title, Subtitle, Description,
    Developer, Release Date (MM/DD/YYYY), Theme, Tags and Setup Notes (empty), plus
-   `icon.<ext>` (the CurseForge logo) and `description_full.txt`. Hero and Spotlight
+   `icon.webp` (the CurseForge logo, centre-cropped and scaled to 400x400) and
+   `description_full.txt`. Hero and Spotlight
    images are not produced. Theme: yellow for All the Mods packs, blue for LunaPixel,
    Technic/Tekkit and FTB packs, green otherwise.
 

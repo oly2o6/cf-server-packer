@@ -32,21 +32,7 @@ final class Payload {
         Files2.deleteTree(dir);
         Files.createDirectories(dir);
 
-        String icon = "";
-        Map<String, Object> logo = Json.obj(mod.get("logo"));
-        String logoUrl = Json.str(logo, "url");
-        if (logoUrl != null && !logoUrl.isBlank()) {
-            String ext = logoUrl.replaceAll("[?#].*$", "");
-            ext = ext.contains(".") ? ext.substring(ext.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "png";
-            if (!ext.matches("png|jpg|jpeg|webp|gif")) ext = "png";
-            icon = "icon." + ext;
-            try {
-                http.download(Http.encodeFileName(logoUrl), dir.resolve(icon), null);
-            } catch (IOException e) {
-                System.out.println("Warning: could not download the pack icon: " + e.getMessage());
-                icon = "";
-            }
-        }
+        String icon = writeIcon(http, Json.obj(mod.get("logo")), dir);
 
         String fullDescription;
         try {
@@ -76,6 +62,55 @@ final class Payload {
         Files.writeString(dir.resolve("payload.txt"), toText(f), StandardCharsets.UTF_8);
         Files.writeString(dir.resolve("payload.json"), toJson(f), StandardCharsets.UTF_8);
         return dir;
+    }
+
+    static final int ICON_SIZE = 400;
+
+    /**
+     * Downloads the CurseForge logo and writes it as a 400x400 lossless WebP (icon.webp),
+     * centre-cropped to a square. If no version of the logo can be decoded, the original
+     * download is kept as icon.&lt;ext&gt;. Returns the file name, or "" if there is no logo.
+     */
+    static String writeIcon(Http http, Map<String, Object> logo, Path dir) {
+        List<String> urls = new ArrayList<>();
+        for (String k : new String[] {"url", "thumbnailUrl"}) {
+            String u = Json.str(logo, k);
+            if (u != null && !u.isBlank() && !urls.contains(u)) urls.add(u);
+        }
+        if (urls.isEmpty()) return "";
+        Path raw = null;
+        String rawExt = "png";
+        for (String u : urls) {
+            String ext = u.replaceAll("[?#].*$", "");
+            ext = ext.contains(".") ? ext.substring(ext.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "png";
+            if (!ext.matches("png|jpg|jpeg|webp|gif|bmp")) ext = "png";
+            Path tmp = dir.resolve("icon-download." + ext);
+            try {
+                http.download(Http.encodeFileName(u), tmp, null);
+                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(tmp.toFile());
+                if (img != null) {
+                    Files.write(dir.resolve("icon.webp"), WebP.encodeLossless(WebP.squareResize(img, ICON_SIZE)));
+                    Files.deleteIfExists(tmp);
+                    if (raw != null) Files.deleteIfExists(raw);
+                    return "icon.webp";
+                }
+                if (raw == null) { raw = tmp; rawExt = ext; } else Files.deleteIfExists(tmp);
+            } catch (IOException | RuntimeException e) {
+                System.out.println("Warning: could not process the pack icon " + u + ": " + e.getMessage());
+            }
+        }
+        if (raw != null) {
+            try {
+                Path kept = dir.resolve("icon." + rawExt);
+                Files.move(raw, kept, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                System.out.println("Warning: the pack icon's format could not be read, so it was not converted to a "
+                        + ICON_SIZE + "x" + ICON_SIZE + " WebP; the original is " + kept.getFileName());
+                return kept.getFileName().toString();
+            } catch (IOException e) {
+                return "";
+            }
+        }
+        return "";
     }
 
     private static String nz(String s) {

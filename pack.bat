@@ -67,7 +67,7 @@ echo Packing %URL%
 echo Log: %~dp0%LOG%
 echo.
 
-"%RUNJAVA%" -jar "%JAR%" "%URL%" --log "%LOG%"
+"%RUNJAVA%" -jar "%JAR%" "%URL%" --log "%LOG%" --verbose
 set "CODE=%errorlevel%"
 
 echo.

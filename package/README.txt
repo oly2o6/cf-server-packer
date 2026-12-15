@@ -42,7 +42,8 @@ THE PAYLOAD FOLDER (output\<ModpackName>_payload\)
                          Slug, Title, Subtitle, Developer, Release Date, Theme,
                          Tags, Setup Notes (left empty), Icon Image, Description
   payload.json           the same fields as JSON
-  icon.png (or .jpg)     the pack's CurseForge icon, for "Icon Image"
+  icon.webp              the pack's CurseForge icon as a 400x400 WebP, for "Icon Image"
+                         (non-square logos are cropped to the centre)
   description_full.txt   the pack's full CurseForge description
   Hero and Spotlight images are not included.
 
@@ -65,8 +66,9 @@ THE CLIENT-ONLY MOD LIST
   To change the list for everyone, edit it on GitHub.
 
 LOGS
-  Everything shown on screen is saved to logs\pack_<date>_<time>.log.
-  Send that file when asking for help with a pack that failed.
+  Everything shown on screen is saved to logs\pack_<date>_<time>.log, including
+  the full Minecraft server console from the boot test (the lines starting with
+  "  | "). Send that file when asking for help with a pack that failed.
 
 IF IT FAILS
   The message above "FAILED" says why. The most common ones:
