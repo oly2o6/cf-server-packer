@@ -135,26 +135,34 @@ easy to change; say which you want different.
     A newer Java that might also work is rejected, to keep zips tested on the version
     customers should run. The check happens before mod downloads, so a wrong Java fails
     fast.
-24. **Java resolution:** `--java` (a binary or a JDK folder), else `JAVA_HOME`, else `java`
-    on PATH. It is passed to `start.sh` as `$JAVA`.
-25. **bash resolution on Windows:** Git Bash first, then `bash.exe` on PATH (usually WSL).
+24. **Java resolution:** `--java` (a binary or a JDK folder) if given. Otherwise the packer
+    looks through `JAVA_HOME`, `PATH` and the usual install folders (Oracle, Temurin,
+    Microsoft, Zulu, Corretto, BellSoft, Semeru, `~/.jdks`, `/usr/lib/jvm`) and takes the
+    first one of the exact version needed, so colleagues never pick a Java by hand. It is
+    passed to `start.sh` as `$JAVA`.
+25. **pack.bat** (the colleague entry point, replacing run.ps1): prompts for the link,
+    builds the jar on first run, asks for the API key if none is set and offers to save
+    it with `setx` (user environment), logs each run to `logs\pack_<date>_<time>.log` via
+    the packer's `--log` option, opens `output\` on success, and offers to pack another.
+    The key is never written to the log.
+26. **bash resolution on Windows:** Git Bash first, then `bash.exe` on PATH (usually WSL).
     With WSL, the Windows Java is forwarded with `WSLENV=JAVA/p` so no Linux Java is
     needed. `--bash` overrides.
-26. **The test copy gets a free random port** in its `server.properties` so it cannot
+27. **The test copy gets a free random port** in its `server.properties` so it cannot
     clash with a server already running on the packing machine. The original folder (and
     so the zip) keeps the pack's own `server.properties`, or none.
-27. **Pass criteria:** a line containing `Done (`, then `stop` sent on stdin, then exit
+28. **Pass criteria:** a line containing `Done (`, then `stop` sent on stdin, then exit
     code 0 within 3 minutes. Load timeout 15 minutes by default (`--test-timeout`); the
     first boot includes the loader install and world generation.
-28. **On failure** the last 80 lines are printed, the full log is at
+29. **On failure** the last 80 lines are printed, the full log is at
     `<work>/boot-test.log`, and the whole work folder (including the test copy) is kept.
     The packer deletes the test copy only after a pass.
-29. **Server output** is not echoed by default (modpacks print thousands of lines); a
+30. **Server output** is not echoed by default (modpacks print thousands of lines); a
     progress line appears every 30 s. `--verbose` echoes everything.
 
 ## Zip
 
-30. **Name sanitising:** `<ModpackName>_<version>.zip`. Whitespace runs become `-`; any
+31. **Name sanitising:** `<ModpackName>_<version>.zip`. Whitespace runs become `-`; any
     character outside `A-Z a-z 0-9 . _ -` is dropped (so accents, brackets and `+`
     disappear); repeated hyphens collapse; leading/trailing `-` and `.` are trimmed; an
     empty result becomes `unknown`. Version is the manifest `version`; if that is empty,
@@ -163,7 +171,7 @@ easy to change; say which you want different.
     manifest version and a display name equal to the pack name plus `.zip`, which gave
     `Name_Name.zip.zip`; it is now `Name_9473431.zip`.) The modpack name is the
     CurseForge project name. An existing zip with the same name is replaced.
-31. **Work folder:** each run starts from an empty `<work-dir>/<slug>-<fileId>/`. Nothing is
+32. **Work folder:** each run starts from an empty `<work-dir>/<slug>-<fileId>/`. Nothing is
     cached between runs. After success it is deleted (and `<work-dir>` too if then empty)
     unless `--keep-work`.
-32. **Only one modpack per run.** Run the jar once per pack for batch jobs.
+33. **Only one modpack per run.** Run the jar once per pack for batch jobs.

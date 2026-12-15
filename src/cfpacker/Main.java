@@ -26,15 +26,18 @@ public final class Main {
               --memory <size>        heap for jvm_args.txt, e.g. 6G or 6144M (default: 4G)
               --java <path>          Java for the boot test (java executable or install folder);
                                      must be the version the Minecraft version needs
+                                     (default: found automatically among installed Javas)
               --bash <path>          bash for the boot test (default: Git Bash, then bash on PATH)
               --test-timeout <min>   minutes to wait for the server to finish loading (default: 15)
               --threads <n>          parallel downloads (default: 8)
               --verbose              echo all server output during the boot test
+              --log <file>           also write everything shown on screen to this file (appends)
               -h, --help             show this help
             """;
 
     public static void main(String[] args) {
         int code;
+        java.io.OutputStream logFile = startLog(args);
         try {
             Options o = Options.parse(args);
             if (o == null) {
@@ -55,7 +58,57 @@ public final class Main {
             e.printStackTrace();
             code = PackException.UNEXPECTED;
         }
+        if (logFile != null) {
+            System.out.println("[" + java.time.LocalDateTime.now().withNano(0) + "] finished with exit code " + code);
+            System.out.flush();
+            System.err.flush();
+            try {
+                logFile.close();
+            } catch (java.io.IOException ignored) {
+                // nothing more to do
+            }
+        }
         System.exit(code);
+    }
+
+    /** If --log <file> is given, copies everything printed to stdout/stderr into that file. */
+    private static java.io.OutputStream startLog(String[] args) {
+        String path = null;
+        for (int i = 0; i + 1 < args.length; i++) if (args[i].equals("--log")) path = args[i + 1];
+        if (path == null) return null;
+        try {
+            Path p = Path.of(path).toAbsolutePath();
+            if (p.getParent() != null) java.nio.file.Files.createDirectories(p.getParent());
+            java.io.OutputStream file = new java.io.BufferedOutputStream(java.nio.file.Files.newOutputStream(p,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND));
+            System.setOut(tee(System.out, file));
+            System.setErr(tee(System.err, file));
+            System.out.println("[" + java.time.LocalDateTime.now().withNano(0) + "] cf-server-packer, log " + p);
+            return file;
+        } catch (java.io.IOException | RuntimeException e) {
+            System.err.println("Warning: cannot write log file " + path + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static java.io.PrintStream tee(java.io.PrintStream console, java.io.OutputStream file) {
+        java.io.OutputStream both = new java.io.OutputStream() {
+            @Override
+            public void write(int b) throws java.io.IOException {
+                synchronized (file) { console.write(b); file.write(b); }
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) throws java.io.IOException {
+                synchronized (file) { console.write(b, off, len); file.write(b, off, len); }
+            }
+
+            @Override
+            public void flush() throws java.io.IOException {
+                synchronized (file) { console.flush(); file.flush(); }
+            }
+        };
+        return new java.io.PrintStream(both, true, console.charset());
     }
 
     /** Parsed command line. */
@@ -102,6 +155,7 @@ public final class Main {
                     case "--test-timeout" -> o.testTimeout = Duration.ofMinutes(positive(value(args, ++i, a), a));
                     case "--threads" -> o.threads = positive(value(args, ++i, a), a);
                     case "--verbose" -> o.verbose = true;
+                    case "--log" -> value(args, ++i, a); // handled in main()
                     default -> {
                         if (a.startsWith("-")) usage("Unknown option " + a);
                         if (o.modpack != null) usage("Only one modpack per run (got '" + o.modpack + "' and '" + a + "')");

@@ -22,12 +22,20 @@ Needs a JDK 21 or newer (`javac` and `jar` on PATH). The output targets Java 21.
 
 Both produce `build/cf-server-packer.jar`.
 
-## Quick start: run.ps1
+## Quick start: pack.bat (Windows)
 
-Edit the `$Modpack` link at the top of [run.ps1](run.ps1), then run `.\run.ps1`. It builds
-the jar if needed, uses the API key saved for your Windows user, and tries the listed Java
-installs until one matches the pack's Minecraft version. `$ExtraArgs` takes any of the
-options below.
+Double-click **`pack.bat`** and paste a CurseForge modpack link when asked.
+
+- The first time, it builds the packer and asks for your CurseForge API key (it offers
+  to save the key on the PC so you are only asked once).
+- It finds the right Java for the pack by itself among the Javas installed on the PC.
+- The server zip appears in `output\` (the folder opens when it's done).
+- Everything shown on screen is also saved to `logs\pack_<date>_<time>.log`. Send that file
+  when asking for help with a failed pack.
+- At the end it asks whether to pack another modpack.
+
+The PC needs: a JDK 21 or newer (to build and run the packer), the Java version each pack
+needs (8, 17, 21 or 25, see below), and Git Bash or WSL for the boot test.
 
 ## Usage
 
@@ -46,7 +54,7 @@ variable. Keys contain `$`, so in PowerShell use single quotes:
 
 ```powershell
 $env:CURSEFORGE_API_KEY = '<your key>'
-java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpacks/<slug> --java "C:\Program Files\Java\jdk-21"
+java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpacks/<slug>
 ```
 
 ### Options
@@ -63,7 +71,8 @@ java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpac
 | `--no-cdn` | off | Don't fetch API-blocked files from the CurseForge CDN (see NOTES.md item 7) |
 | `--allow-missing` | off | Zip even if some required mods still could not be downloaded |
 | `--memory <size>` | `4G` | Heap written to `jvm_args.txt` (`-Xms`/`-Xmx`), e.g. `6G`, `6144M` |
-| `--java <path>` | `JAVA_HOME`, then `java` on PATH | Java used for the boot test: a `java` executable or a JDK/JRE folder. Must be the major version the pack needs. |
+| `--java <path>` | found automatically | Java used for the boot test: a `java` executable or a JDK/JRE folder. Must be the major version the pack needs. Without it, the packer checks `JAVA_HOME`, `PATH` and the usual install folders (Oracle, Temurin, Microsoft, Zulu, Corretto, BellSoft, Semeru, `~/.jdks`, `/usr/lib/jvm`) and uses the first Java of the right version. |
+| `--log <file>` | none | Also write everything shown on screen to this file (appended) |
 | `--bash <path>` | Git Bash, then `bash` on PATH | bash used to run `start.sh` in the boot test |
 | `--test-timeout <min>` | `15` | Minutes to wait for the server to finish loading |
 | `--threads <n>` | `8` | Parallel downloads |
@@ -79,8 +88,9 @@ java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpac
 | 1.20.5 to 1.21.x | 21 |
 | 26.x (year-based versions) | 25 |
 
-The packer checks the Java it will use (`java -version`) before downloading the mods and
-stops with exit code 5 if the major version is not exactly the one in this table.
+Without `--java`, the packer picks an installed Java of exactly this version. It checks
+before downloading the mods and stops with exit code 5 (naming the Javas it found) if
+there is none, or if the `--java` you gave is a different version.
 
 ### Bash
 

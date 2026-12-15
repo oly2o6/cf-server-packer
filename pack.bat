@@ -1,0 +1,87 @@
+@echo off
+rem cf-server-packer: double-click, paste a CurseForge modpack link, get a tested server zip.
+rem Zips go to the "output" folder, logs to the "logs" folder, both next to this file.
+setlocal
+cd /d "%~dp0"
+title cf-server-packer
+
+echo ============================================================
+echo   cf-server-packer
+echo   Turns a CurseForge modpack link into a tested server zip.
+echo ============================================================
+echo.
+
+rem ---- build the packer the first time ------------------------------------
+if exist build\cf-server-packer.jar goto :have_jar
+echo Building the packer (first run only)...
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+if errorlevel 1 (
+    echo.
+    echo Build failed. Building needs a JDK 21 or newer with javac on PATH.
+    goto :end_fail
+)
+:have_jar
+
+rem ---- a Java 21+ that can run the packer -----------------------------------
+set "RUNJAVA="
+java -cp build\cf-server-packer.jar cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=java"
+for /d %%D in ("%ProgramFiles%\Java\*" "%ProgramFiles%\Eclipse Adoptium\*" "%ProgramFiles%\Microsoft\*" "%ProgramFiles%\Zulu\*" "%ProgramFiles%\Amazon Corretto\*" "%ProgramFiles%\BellSoft\*") do (
+    if not defined RUNJAVA if exist "%%~D\bin\java.exe" "%%~D\bin\java.exe" -cp build\cf-server-packer.jar cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=%%~D\bin\java.exe"
+)
+if not defined RUNJAVA (
+    echo Java 21 or newer is needed to run the packer, and none was found.
+    echo Install Eclipse Temurin 21 from https://adoptium.net and run this again.
+    goto :end_fail
+)
+
+rem ---- CurseForge API key -------------------------------------------------
+if defined CURSEFORGE_API_KEY goto :have_key
+echo No CurseForge API key is set up on this PC yet.
+set /p "CURSEFORGE_API_KEY=Paste your CurseForge API key and press Enter: "
+if not defined CURSEFORGE_API_KEY goto :end_fail
+choice /c YN /m "Save the key on this PC so you are not asked again"
+if errorlevel 2 goto :have_key
+setx CURSEFORGE_API_KEY "%CURSEFORGE_API_KEY%" >nul && echo Saved.
+:have_key
+
+rem ---- ask for the modpack and run ------------------------------------------
+:ask
+echo.
+set "URL="
+set /p "URL=Paste the CurseForge modpack link and press Enter: "
+if not defined URL goto :ask
+set "URL=%URL:"=%"
+
+for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"') do set "STAMP=%%T"
+set "LOG=logs\pack_%STAMP%.log"
+echo.
+echo Packing %URL%
+echo Log: %~dp0%LOG%
+echo.
+
+"%RUNJAVA%" -jar build\cf-server-packer.jar "%URL%" --log "%LOG%"
+set "CODE=%errorlevel%"
+
+echo.
+if "%CODE%"=="0" (
+    echo DONE. The server zip is in %~dp0output
+    start "" "%~dp0output"
+) else (
+    echo FAILED with exit code %CODE%. The reason is above and in the log:
+    echo   %~dp0%LOG%
+    if "%CODE%"=="2" echo   Check the link: it must be a CurseForge modpack page, like https://www.curseforge.com/minecraft/modpacks/name
+    if "%CODE%"=="3" echo   CurseForge could not be reached or rejected the API key. Check your internet and the key, then run again.
+    if "%CODE%"=="4" echo   Some mods could not be downloaded: download them from the links above into the blocked-mods folder, then run again.
+    if "%CODE%"=="5" echo   A program is missing on this PC: install what the message above names, then run again.
+    if "%CODE%"=="6" echo   The server failed to start: usually a client-only mod. Add it to clientonly.txt and run again.
+)
+
+echo.
+choice /c YN /m "Pack another modpack"
+if errorlevel 2 goto :eof
+goto :ask
+
+:end_fail
+echo.
+pause
+exit /b 1

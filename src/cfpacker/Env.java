@@ -155,15 +155,70 @@ public final class Env {
         }
     }
 
-    /** Resolves Java and checks it is exactly the major version the pack needs. */
+    /**
+     * With --java: checks it is exactly the major version the pack needs. Without: looks at
+     * JAVA_HOME, PATH and the usual install folders and takes the first of the right version.
+     */
     public static Path checkJava(String override, int required, String mcVersion) {
-        Path java = resolveJava(override);
-        int major = javaMajor(java);
-        if (major != required) {
-            throw new PackException(PackException.ENVIRONMENT, "Minecraft " + mcVersion + " needs Java " + required
-                    + ", but " + java + " is " + (major < 0 ? "not a working Java" : "Java " + major)
-                    + ". Pass --java <path to a Java " + required + " java executable or install folder>. Nothing was zipped.");
+        if (override != null) {
+            Path java = resolveJava(override);
+            int major = javaMajor(java);
+            if (major != required) {
+                throw new PackException(PackException.ENVIRONMENT, "Minecraft " + mcVersion + " needs Java " + required
+                        + ", but " + java + " is " + (major < 0 ? "not a working Java" : "Java " + major)
+                        + ". Pass --java <path to a Java " + required + " java executable or install folder>. Nothing was zipped.");
+            }
+            return java;
         }
-        return java;
+        List<String> found = new ArrayList<>();
+        for (Path java : installedJavas()) {
+            int major = javaMajor(java);
+            if (major == required) return java;
+            if (major > 0) found.add("Java " + major + " (" + java + ")");
+        }
+        throw new PackException(PackException.ENVIRONMENT, "Minecraft " + mcVersion + " needs Java " + required
+                + ", which is not installed here. Found: " + (found.isEmpty() ? "none" : String.join(", ", found))
+                + ". Install Java " + required + " (e.g. Eclipse Temurin " + required + " from https://adoptium.net) or pass "
+                + "--java <path>. Nothing was zipped.");
+    }
+
+    /** Java executables from JAVA_HOME, PATH and common install folders, without duplicates. */
+    static List<Path> installedJavas() {
+        String exe = isWindows() ? "java.exe" : "java";
+        java.util.LinkedHashSet<Path> out = new java.util.LinkedHashSet<>();
+        String home = System.getenv("JAVA_HOME");
+        if (home != null && !home.isBlank()) out.add(Path.of(home, "bin", exe));
+        Path onPath = onPath(exe);
+        if (onPath != null) out.add(onPath);
+        List<Path> roots = new ArrayList<>();
+        if (isWindows()) {
+            for (String pf : new String[] {System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)")}) {
+                if (pf == null) continue;
+                for (String vendor : new String[] {"Java", "Eclipse Adoptium", "Eclipse Foundation", "Microsoft", "Zulu",
+                        "Amazon Corretto", "BellSoft", "Semeru", "AdoptOpenJDK", "OpenJDK"}) {
+                    roots.add(Path.of(pf, vendor));
+                }
+            }
+        } else {
+            roots.add(Path.of("/usr/lib/jvm"));
+            roots.add(Path.of("/Library/Java/JavaVirtualMachines"));
+        }
+        String user = System.getProperty("user.home");
+        if (user != null) roots.add(Path.of(user, ".jdks"));
+        for (Path root : roots) {
+            if (!Files.isDirectory(root)) continue;
+            try (var s = Files.list(root)) {
+                s.sorted().forEach(d -> {
+                    for (Path c : List.of(d.resolve("bin").resolve(exe), d.resolve("Contents/Home/bin").resolve(exe))) {
+                        if (Files.isRegularFile(c)) out.add(c);
+                    }
+                });
+            } catch (IOException ignored) {
+                // unreadable folder
+            }
+        }
+        List<Path> result = new ArrayList<>();
+        for (Path p : out) if (Files.isRegularFile(p)) result.add(p.toAbsolutePath().normalize());
+        return result.stream().distinct().toList();
     }
 }
