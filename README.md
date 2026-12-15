@@ -1,0 +1,189 @@
+# cf-server-packer
+
+Turns a CurseForge modpack link into a uniform, boot-tested Minecraft server zip.
+
+One command resolves the pack, downloads it like the CurseForge launcher does, removes
+client-only content, adds the mod loader and a standard `start.sh`, boots the result once
+to prove it starts and stops cleanly, and only then writes the zip.
+
+Zero dependencies: plain Java, no build tool.
+
+## Build
+
+Needs a JDK 21 or newer (`javac` and `jar` on PATH). The output targets Java 21.
+
+```powershell
+.\build.ps1
+```
+
+```bash
+./build.sh
+```
+
+Both produce `build/cf-server-packer.jar`.
+
+## Usage
+
+```
+java -jar build/cf-server-packer.jar <modpack> [options]
+```
+
+`<modpack>` is one of:
+
+- `https://www.curseforge.com/minecraft/modpacks/<slug>`: newest file (see "Which file" below)
+- `https://www.curseforge.com/minecraft/modpacks/<slug>/files/<fileId>`: that exact file
+- a numeric project id, e.g. `925200`
+
+The CurseForge API key comes from `--api-key` or the `CURSEFORGE_API_KEY` environment
+variable. Keys contain `$`, so in PowerShell use single quotes:
+
+```powershell
+$env:CURSEFORGE_API_KEY = '<your key>'
+java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpacks/<slug> --java "C:\Program Files\Java\jdk-21"
+```
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--api-key <key>` | env `CURSEFORGE_API_KEY` | CurseForge API key |
+| `--clientonly <path>` | `./clientonly.txt` | Client-only pattern file. Must exist (may be empty). |
+| `--output <dir>` | `./output` | Where the zip is written |
+| `--work-dir <dir>` | `./work` | Scratch space; each run uses `<work-dir>/<slug>-<fileId>/` |
+| `--keep-work` | off | Keep the work folder after a successful run |
+| `--blocked-dir <dir>` | `./blocked-mods` | Hand-downloaded files for mods whose authors block API downloads; reused across runs |
+| `--downloads-dir <dir>` | `~/Downloads` | Also look here for hand-downloaded files (copied into the blocked-mods folder) |
+| `--no-cdn` | off | Don't fetch API-blocked files from the CurseForge CDN (see NOTES.md item 7) |
+| `--allow-missing` | off | Zip even if some required mods still could not be downloaded |
+| `--memory <size>` | `4G` | Heap written to `jvm_args.txt` (`-Xms`/`-Xmx`), e.g. `6G`, `6144M` |
+| `--java <path>` | `JAVA_HOME`, then `java` on PATH | Java used for the boot test: a `java` executable or a JDK/JRE folder. Must be the major version the pack needs. |
+| `--bash <path>` | Git Bash, then `bash` on PATH | bash used to run `start.sh` in the boot test |
+| `--test-timeout <min>` | `15` | Minutes to wait for the server to finish loading |
+| `--threads <n>` | `8` | Parallel downloads |
+| `--verbose` | off | Echo all server output during the boot test (otherwise a progress line every 30 s) |
+| `-h`, `--help` | | Show help |
+
+### Java version per Minecraft version
+
+| Minecraft | Java |
+|---|---|
+| below 1.17 | 8 |
+| 1.17 to 1.20.4 | 17 |
+| 1.20.5 to 1.21.x | 21 |
+| 26.x (year-based versions) | 25 |
+
+The packer checks the Java it will use (`java -version`) before downloading the mods and
+stops with exit code 5 if the major version is not exactly the one in this table.
+
+### Bash
+
+The boot test runs the generated `start.sh` with bash, the same way a Linux host would.
+
+- Linux/macOS: the system bash.
+- Windows: Git Bash (from Git for Windows) if installed, otherwise `bash.exe` on PATH, which
+  is normally WSL. With WSL the Windows Java you pass with `--java` is forwarded into WSL
+  (via `WSLENV`), so no Java is needed inside the Linux distribution.
+
+No working bash means exit code 5 and no zip.
+
+## What it does
+
+1. **Resolve** the slug with the CurseForge search API (modpack class only).
+2. **Pick the file.** Server-pack files are ignored when listing. The newest *Release* by
+   file date wins; only if the pack has no Release at all is the newest beta/alpha used.
+   A pinned `/files/<id>` link uses that file (if it is itself a server pack, its parent
+   client file is used).
+3. **Read the client zip's `manifest.json`** for the Minecraft version and mod loader.
+4. **Assemble the server folder.**
+   - If the chosen file has a server pack, the server pack is used. A single wrapping
+     top-level folder is unwrapped. If it is itself in CurseForge format (`manifest.json`
+     with `files[]` plus overrides) it is handled like a client zip; otherwise it is used
+     as-is.
+   - Otherwise the client zip is used: its overrides are copied in and every required
+     manifest file is downloaded (bulk-resolved, SHA-1 verified, parallel, with retries).
+     Optional entries (`required: false`) are skipped. Resource packs and shader packs are
+     never downloaded. Data packs go to `datapacks/`, everything else to `mods/`.
+   - Files whose author has disabled third-party downloads (and that don't match the
+     clientonly list) are fetched from, in order: the blocked-mods folder, your Downloads
+     folder, Modrinth (the identical jar, matched by SHA-1), and the CurseForge CDN
+     (unless `--no-cdn`; see [NOTES.md](NOTES.md) item 7 for why that one is a risk).
+     Every source is checked against CurseForge's SHA-1. Anything still missing is listed
+     with a browser download link, and the run stops before the boot test (exit code 4)
+     unless `--allow-missing` is given.
+
+### Blocked mods by hand
+
+When a blocked file can't be fetched automatically (or you run with `--no-cdn`), open the
+printed link in a browser, download the file, and either drop it in `./blocked-mods/` or
+just leave it in your Downloads folder, then rerun. Files in `blocked-mods/` are reused
+by every later pack that needs the same file.
+5. **Remove client-only things:** jars in `mods/` matching the clientonly list (whether
+   from the manifest, the server pack or overrides), and `resourcepacks/`, `shaderpacks/`,
+   `options.txt`.
+6. **Add server files:** the Forge / NeoForge / Quilt installer, or Fabric's server
+   launcher; a `start.sh`; `jvm_args.txt`; and `eula.txt` with `eula=true` (the EULA is
+   accepted on your behalf).
+7. **Boot test:** the folder is copied to `<work>/boot-test/`, the copy's
+   `server.properties` gets a free port, and `start.sh` is run. When the server prints
+   `Done (` the packer sends `stop` and requires exit code 0. A crash, a timeout or a
+   non-zero exit stops the run (exit code 6), prints the end of the log, and keeps the
+   copy and `boot-test.log` for debugging. The original folder is never touched by the
+   test. The copy is deleted after a pass.
+8. **Zip** the folder's contents (at the zip root) to
+   `<output>/<ModpackName>_<version>.zip`. The work folder is then deleted unless
+   `--keep-work`.
+
+### The generated server
+
+```
+start.sh        run with: bash start.sh   (also marked executable in the zip)
+jvm_args.txt    JVM flags, one per line (default -Xms4G / -Xmx4G); edit to change memory
+eula.txt        eula=true
+forge-installer.jar | neoforge-installer.jar | quilt-installer.jar | fabric-server-launch.jar
+mods/, config/, ... from the pack
+```
+
+On its first run `start.sh` installs the loader (Forge/NeoForge/Quilt) and creates
+`.loader-installed`; later runs skip that. Set `JAVA` to choose the Java binary:
+
+```bash
+JAVA=/usr/lib/jvm/java-21/bin/java bash start.sh
+```
+
+Modern Forge (1.17+) and NeoForge launch through
+`@libraries/.../unix_args.txt`; older Forge, Fabric and Quilt launch their jar.
+
+## The clientonly file
+
+One pattern per line, matched case-insensitively against jar **file names** in `mods/`.
+
+- `#` starts a comment; blank lines are ignored.
+- `*` matches any run of characters, `?` one character.
+- A pattern must match the whole file name, so a line without wildcards is an exact file
+  name. Use `name-*` for "starts with".
+
+```
+# exact file
+OptiFine_1.12.2_HD_U_G5.jar
+# any version
+oculus-*
+```
+
+The file must exist (exit code 2 otherwise); an empty file is fine. See the shipped
+[clientonly.txt](clientonly.txt) for a starting list.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Zip written (or `--help`) |
+| 1 | Unexpected internal error (stack trace printed) |
+| 2 | Usage error: bad arguments, no API key, clientonly file missing, link not a modpack |
+| 3 | CurseForge / network error: API rejected the key, pack or file not found, a download failed after retries |
+| 4 | Required files whose authors block API downloads could not be found in the blocked-mods folder, Downloads, Modrinth or the CDN (listed with download links); download them by hand, add them to clientonly, or rerun with `--allow-missing` |
+| 5 | Environment: no working bash, or no Java of the required version |
+| 6 | Boot test failed: crash, timeout, or non-zero exit after `stop` |
+
+Nothing is zipped for any non-zero exit code.
+
+See [NOTES.md](NOTES.md) for the design decisions behind the behaviour above.

@@ -1,0 +1,41 @@
+# cf-server-packer client-only list
+#
+# Mods whose jar file names match a line here are never put in the server:
+# they are not downloaded from the manifest, and matching jars that came from a
+# server pack or the pack's overrides are deleted from mods/.
+#
+# Format
+#   - One pattern per line. Blank lines are ignored.
+#   - '#' starts a comment (whole line or the rest of a line).
+#   - Matching is case-insensitive and against the jar's file name only
+#     (e.g. "oculus-mc1.20.1-1.6.9.jar"), not its path or the mod's display name.
+#   - '*' matches any run of characters (including none), '?' exactly one.
+#   - The pattern must match the WHOLE file name. A line without wildcards is an
+#     exact file name: "OptiFine_1.12.2_HD_U_G5.jar" matches only that file.
+#     Use a trailing '*' for "starts with": "sodium-*" matches
+#     "sodium-fabric-0.5.11+mc1.20.1.jar".
+#
+# This file is passed with --clientonly <path>; ./clientonly.txt is the default
+# and must exist (it may be empty). Review the list below for your packs: a
+# pattern that is too broad removes a mod the server needs, and the boot test
+# will usually (not always) catch that.
+
+# Rendering / shader mods
+sodium-*
+embeddium-*
+rubidium-*
+oculus-*
+iris-*
+OptiFine*
+
+# Visual / HUD / menu mods
+entityculling-*
+notenoughanimations-*
+skinlayers3d-*
+3dskinlayers-*
+betterf3-*
+zoomify-*
+legendarytooltips-*
+toastcontrol-*
+fancymenu_*
+drippyloadingscreen_*

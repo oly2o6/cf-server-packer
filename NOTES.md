@@ -1,0 +1,152 @@
+# Decisions to review
+
+Choices made while building cf-server-packer that the brief did not settle. Each one is
+easy to change; say which you want different.
+
+## Choosing the file
+
+1. **Release preferred.** Server-pack files are filtered out, then the newest file with
+   releaseType 1 (Release) by `fileDate` is taken. Beta/alpha files are used only when the
+   pack has no Release at all, even if a beta is much newer than the last Release.
+2. **No server pack on the newest file: use that file's own client zip.** If the newest
+   Release has no `serverPackFileId`, its client zip is built into a server. An older
+   file's server pack is never used instead, so the zip always matches the newest version.
+3. **Pinned server-pack link.** A `/files/<id>` link that points at a server-pack file is
+   redirected to its parent client file (`parentProjectFileId`), which then follows the
+   normal path (and uses that server pack).
+4. **Server packs in CurseForge format.** A server pack whose `manifest.json` is a
+   CurseForge manifest (`manifestType: minecraftModpack`, or every `files` entry has a
+   `projectID` and `fileID`) is treated like a client zip (overrides + downloads). Any
+   other server pack is used as-is, after unwrapping a single top-level folder if
+   everything is inside one. (Seen in the wild: a ready server folder with a
+   `manifest.json` that is just a list of file paths.)
+5. **Version and loader always come from the client zip's manifest**, even when a server
+   pack is used, as the brief asked. The modpack name in the zip comes from the CurseForge
+   project name.
+
+## Downloading
+
+6. **Optional mods are skipped.** Manifest entries with `required: false` are not
+   downloaded.
+7. **Blocked downloads** (`downloadUrl` is null, because the author disabled third-party
+   downloads). The original brief said not to work around these; you later asked for
+   them to be fetched automatically so packs are never missing mods. A blocked file that
+   matches clientonly is skipped. Every other one is tried in this order, and every
+   source must match CurseForge's SHA-1 for the file:
+   1. **The blocked-mods folder** (`--blocked-dir`, default `./blocked-mods`): files you
+      downloaded by hand from curseforge.com, kept and reused for every later pack.
+   2. **Your Downloads folder** (`--downloads-dir`, default `~/Downloads`): a file with the
+      exact name is checked and copied into the blocked-mods folder for next time.
+   3. **Modrinth**: if the author published the byte-identical jar there (looked up by
+      SHA-1), it is downloaded from Modrinth. This respects the author's choice.
+   4. **The CurseForge CDN** (`edge.forgecdn.net/files/<id/1000>/<id%1000>/<name>`, then
+      `mediafilez.forgecdn.net`): on by default, `--no-cdn` turns it off. **This bypasses the
+      author's opt-out and is against the CurseForge API terms your key is issued under**;
+      CurseForge could revoke the key, and authors who opted out did so on purpose. Each
+      file fetched this way is named in the output so you can see which ones they were.
+   Anything still missing is listed with its browser download link, and the run stops
+   with exit code 4 before the boot test, unless `--allow-missing`. With
+   `--allow-missing` the boot test still runs and must pass.
+8. **Files that no longer exist on CurseForge** (file id missing from the bulk lookup) go
+   straight to the missing list (no CDN guess without a file name).
+9. **Destination by project class:** mods (class 6) to `mods/`; data packs (class 6945) to
+   `datapacks/` at the server root (a guess at what the CurseForge app does; datapacks in
+   that folder only load if the pack has a global-datapack mod, so check this against a
+   pack that uses them); resource packs (12) and shader packs (6552) are not downloaded;
+   any other class goes to `mods/` with a warning.
+10. **Download URLs:** the file-name part is percent-encoded unless it already contains
+    `%XX` escapes. Each download is retried up to 4 times with back-off; SHA-1 (algo 1) is
+    verified when CurseForge provides it, and a mismatch counts as a failed attempt. Any
+    download still failing after retries stops the run (exit 3). 8 parallel downloads by
+    default (`--threads`).
+
+## clientonly
+
+11. **Exact-match rule.** Every pattern must match the whole jar file name, so a line
+    without `*`/`?` is an exact file name; `sodium` will not match `sodium-0.5.jar`, you
+    need `sodium-*`. Matching is case-insensitive.
+12. **Only top-level jars in `mods/`** are checked for deletion; sub-folders of `mods/`
+    are left alone. Manifest files going to `datapacks/` are not checked.
+13. **The shipped `clientonly.txt` is live, not just an example:** it is the default
+    `--clientonly` file and contains a short list of well-known client-only mods (Sodium,
+    Embeddium, Rubidium, Oculus, Iris, OptiFine, Entity Culling, Not Enough Animations,
+    3D Skin Layers, BetterF3, Zoomify, Legendary Tooltips, Toast Control, FancyMenu, Drippy
+    Loading Screen). Review it before relying on it.
+14. **clientonly is not applied to the client-only *folders*.** `resourcepacks/`,
+    `shaderpacks/` and `options.txt` are always removed regardless of the list.
+
+## Server files
+
+15. **Install on first run, not at pack time.** The zip carries the loader installer;
+    `start.sh` runs it the first time and writes `.loader-installed`. The zip stays small
+    and platform-neutral, and the boot test exercises the exact first-run path a customer
+    hits. Downside: first start needs internet access to Mojang/Forge/NeoForge/Quilt
+    servers. (Fabric needs no install step; its server launcher downloads what it needs on
+    first start.)
+16. **4G default memory**, written as both `-Xms4G` and `-Xmx4G` in `jvm_args.txt`
+    (`--memory` changes both). `start.sh` reads that file in the shell rather than with
+    `@jvm_args.txt`, because Java 8 does not support `@argfiles`.
+17. **Existing start scripts in server packs are left in place** (`startserver.sh`,
+    `run.sh`, `.bat` files, `user_jvm_args.txt`, ...). The one exception is a file named
+    exactly `start.sh`, which is overwritten by the generated one so every zip has the
+    same entry point.
+18. **start.sh is marked executable in the zip.** The brief expected it could not be:
+    `java.util.zip` indeed cannot set unix permissions, but the JDK's zip *file system*
+    can (`enablePosixFileAttributes`), so the zip stores `rwxr-xr-x` for every `*.sh`
+    file and `rw-r--r--` for other files. `bash start.sh` works either way, and
+    extractors that ignore unix permissions (e.g. Windows Explorer) will drop the bit.
+19. **Loader files are named uniformly:** `forge-installer.jar`, `neoforge-installer.jar`,
+    `quilt-installer.jar`, `fabric-server-launch.jar`. The Forge installer for 1.7-1.9 is
+    found by trying the `<mc>-<forge>-<mc>` artifact name if `<mc>-<forge>` is not found.
+    Old Forge (below 1.17) is launched with the first `forge-*.jar` that is not the
+    installer. Fabric uses the newest stable Fabric installer version; Quilt the newest
+    released Quilt installer.
+20. **NeoForge for 1.20.1** comes from `net/neoforged/forge/1.20.1-<v>`; every other
+    Minecraft version from `net/neoforged/neoforge/<v>`. A loader id like
+    `neoforge-1.20.1-47.1.106` has the Minecraft prefix stripped.
+21. **Windows Java from bash.** Modern Forge/NeoForge's `unix_args.txt` uses `:` classpath
+    separators, which a Windows `java.exe` rejects (the boot test on a Windows packer runs
+    Windows Java through Git Bash or WSL). So `start.sh` switches to the installer's
+    `win_args.txt` when `$JAVA` ends in `.exe`. On a Linux host nothing changes.
+22. **eula.txt** is written with `eula=true` (as requested), overwriting any copy in the
+    pack.
+
+## Boot test
+
+23. **Exact Java major version required** (8 below 1.17, 17 for 1.17-1.20.4, 21 for
+    1.20.5+, and 25 for the year-based 26.x versions; that last one is an assumption).
+    A newer Java that might also work is rejected, to keep zips tested on the version
+    customers should run. The check happens before mod downloads, so a wrong Java fails
+    fast.
+24. **Java resolution:** `--java` (a binary or a JDK folder), else `JAVA_HOME`, else `java`
+    on PATH. It is passed to `start.sh` as `$JAVA`.
+25. **bash resolution on Windows:** Git Bash first, then `bash.exe` on PATH (usually WSL).
+    With WSL, the Windows Java is forwarded with `WSLENV=JAVA/p` so no Linux Java is
+    needed. `--bash` overrides.
+26. **The test copy gets a free random port** in its `server.properties` so it cannot
+    clash with a server already running on the packing machine. The original folder (and
+    so the zip) keeps the pack's own `server.properties`, or none.
+27. **Pass criteria:** a line containing `Done (`, then `stop` sent on stdin, then exit
+    code 0 within 3 minutes. Load timeout 15 minutes by default (`--test-timeout`); the
+    first boot includes the loader install and world generation.
+28. **On failure** the last 80 lines are printed, the full log is at
+    `<work>/boot-test.log`, and the whole work folder (including the test copy) is kept.
+    The packer deletes the test copy only after a pass.
+29. **Server output** is not echoed by default (modpacks print thousands of lines); a
+    progress line appears every 30 s. `--verbose` echoes everything.
+
+## Zip
+
+30. **Name sanitising:** `<ModpackName>_<version>.zip`. Whitespace runs become `-`; any
+    character outside `A-Z a-z 0-9 . _ -` is dropped (so accents, brackets and `+`
+    disappear); repeated hyphens collapse; leading/trailing `-` and `.` are trimmed; an
+    empty result becomes `unknown`. Version is the manifest `version`; if that is empty,
+    the file's display name with a trailing `.zip` and a leading copy of the pack name
+    removed; if nothing is left, the CurseForge file id. (A real pack had an empty
+    manifest version and a display name equal to the pack name plus `.zip`, which gave
+    `Name_Name.zip.zip`; it is now `Name_9473431.zip`.) The modpack name is the
+    CurseForge project name. An existing zip with the same name is replaced.
+31. **Work folder:** each run starts from an empty `<work-dir>/<slug>-<fileId>/`. Nothing is
+    cached between runs. After success it is deleted (and `<work-dir>` too if then empty)
+    unless `--keep-work`.
+32. **Only one modpack per run.** Run the jar once per pack for batch jobs.
