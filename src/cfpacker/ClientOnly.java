@@ -43,6 +43,56 @@ public final class ClientOnly {
         }
     }
 
+    /** Where the shared list lives; overridable with --clientonly-url. */
+    public static final String DEFAULT_URL = "https://raw.githubusercontent.com/oly2o6/cf-server-packer/main/clientonly.txt";
+
+    /**
+     * The shared list from {@code url} if it can be fetched, otherwise the local file
+     * ({@code local}, or clientonly.txt next to the packer's jar if {@code local} is absent).
+     * Set CF_PACKER_GITHUB_TOKEN to read from a private GitHub repository.
+     */
+    public static ClientOnly fetchOrLoad(Http http, String url, Path local) {
+        if (url != null && !url.isBlank() && !url.equalsIgnoreCase("none")) {
+            String raw = toRawUrl(url.strip());
+            String token = System.getenv("CF_PACKER_GITHUB_TOKEN");
+            try {
+                String body = token == null || token.isBlank()
+                        ? http.getTextOnce(raw, java.time.Duration.ofSeconds(15))
+                        : http.getTextOnce(raw, java.time.Duration.ofSeconds(15), "Authorization", "Bearer " + token.strip());
+                if (body.isBlank() || body.stripLeading().startsWith("<")) throw new IOException("not a clientonly list");
+                ClientOnly c = parse(body.lines().toList());
+                System.out.println("clientonly: " + c.size() + " pattern(s) from " + raw);
+                return c;
+            } catch (IOException | RuntimeException e) {
+                System.out.println("clientonly: could not fetch " + raw + " (" + e.getMessage() + "); using the local copy");
+            }
+        }
+        Path file = local;
+        if (!Files.isRegularFile(file)) {
+            Path beside = besideJar(file.getFileName().toString());
+            if (beside != null && Files.isRegularFile(beside)) file = beside;
+        }
+        ClientOnly c = load(file);
+        System.out.println("clientonly: " + c.size() + " pattern(s) from " + file.toAbsolutePath());
+        return c;
+    }
+
+    /** github.com/o/r/blob/branch/path -> raw.githubusercontent.com/o/r/branch/path. */
+    static String toRawUrl(String url) {
+        java.util.regex.Matcher m = Pattern.compile("^https?://github\\.com/([^/]+)/([^/]+)/blob/(.+)$").matcher(url);
+        return m.matches() ? "https://raw.githubusercontent.com/" + m.group(1) + "/" + m.group(2) + "/" + m.group(3) : url;
+    }
+
+    private static Path besideJar(String name) {
+        try {
+            Path jar = Path.of(ClientOnly.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path dir = Files.isDirectory(jar) ? jar : jar.getParent();
+            return dir == null ? null : dir.resolve(name);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static ClientOnly parse(List<String> raw) {
         ClientOnly c = new ClientOnly();
         for (String line : raw) {

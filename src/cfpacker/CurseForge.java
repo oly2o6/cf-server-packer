@@ -69,6 +69,12 @@ public final class CurseForge {
         return m;
     }
 
+    /** The project's long description (HTML). */
+    public String getDescription(long modId) {
+        Object d = get("/mods/" + modId + "/description");
+        return d == null ? "" : d.toString();
+    }
+
     public Map<String, Object> getFile(long modId, long fileId) {
         Map<String, Object> f = Json.obj(get("/mods/" + modId + "/files/" + fileId));
         if (f == null) throw new PackException(PackException.REMOTE, "File " + fileId + " of project " + modId + " not found");

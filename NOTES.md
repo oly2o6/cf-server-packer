@@ -175,3 +175,37 @@ easy to change; say which you want different.
     cached between runs. After success it is deleted (and `<work-dir>` too if then empty)
     unless `--keep-work`.
 33. **Only one modpack per run.** Run the jar once per pack for batch jobs.
+
+## Payload folder and shared list
+
+34. **Payload values** (matched against your Dimensional Cultivation entry):
+    - Slug, Title, Subtitle: the CurseForge slug, name and summary (runs of spaces
+      collapsed; CurseForge's "All the Mods 10: To the Sky   ATM10SKY" has three).
+    - Description: the opening of the CurseForge description. Leading headings (short
+      lines without sentence punctuation, like the pack name) are skipped, then prose
+      paragraphs are joined until about 300 characters, stopping at a list or heading.
+      For Dimensional Cultivation this gives exactly the text in your form. The whole
+      description is kept in `description_full.txt`.
+    - Developer: the CurseForge author names, comma-separated.
+    - Release Date: the project's creation date on CurseForge, MM/DD/YYYY (UTC). That is
+      07/26/2026 for Dimensional Cultivation, as in your form; the newest file's date
+      would have been 12/14/2026.
+    - Tags: CurseForge's categories as they are. They can include tags your form doesn't
+      use (Dimensional Cultivation also has "Quests").
+    - Setup Notes: left empty. Hero and Spotlight images: not produced, as asked.
+    - Icon Image: the CurseForge logo at full size, in CurseForge's format (usually PNG;
+      your form's example is a 400x400 WebP, so it may need converting).
+35. **Theme rules:** yellow when the name contains "All the Mods" or "ATM<number>", or an
+    author is ATMTeam/AllTheMods; blue when the name or an author mentions LunaPixel,
+    Technic or Tekkit, the name has "FTB" as a word, or an author starts with FTB or is
+    Feed The Beast; green otherwise.
+36. **The payload is written only after a successful zip**, next to it in `output\`, and
+    replaced if it already exists.
+37. **Shared clientonly list:** fetched on every run from
+    `https://raw.githubusercontent.com/oly2o6/cf-server-packer/main/clientonly.txt` with
+    one 15-second attempt; a GitHub `blob` link is converted to the raw link. If it can't
+    be fetched (offline, not found, or the reply looks like a web page), the local copy is
+    used: `--clientonly` / `./clientonly.txt`, else the `clientonly.txt` beside the jar.
+    The log says which was used. The fetched copy is not saved over the local one, so
+    local edits are never overwritten. Because the repo is public, anyone can read the
+    list (no secrets belong in it).

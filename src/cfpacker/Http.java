@@ -40,6 +40,20 @@ public final class Http {
         return sendText(HttpRequest.newBuilder(URI.create(url)).GET(), url, headers);
     }
 
+    /** One quick GET (no retries), for optional resources. Returns the body or throws. */
+    public String getTextOnce(String url, Duration timeout, String... headers) throws IOException {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).GET().timeout(timeout).header("User-Agent", USER_AGENT);
+        for (int h = 0; h + 1 < headers.length; h += 2) b.header(headers[h], headers[h + 1]);
+        try {
+            HttpResponse<String> r = client.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (r.statusCode() < 200 || r.statusCode() >= 300) throw new StatusException(r.statusCode(), "HTTP " + r.statusCode());
+            return r.body();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted", e);
+        }
+    }
+
     public String postJson(String url, String body, String... headers) throws IOException {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")

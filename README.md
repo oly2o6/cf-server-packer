@@ -24,7 +24,10 @@ Both produce `build/cf-server-packer.jar`.
 
 ## Quick start: pack.bat (Windows)
 
-Double-click **`pack.bat`** and paste a CurseForge modpack link when asked.
+Double-click **`pack.bat`** and paste a CurseForge modpack link when asked. It works from a
+source checkout (it builds `build\cf-server-packer.jar`) and from the colleague package
+(`cf-server-packer.jar` next to it). [package/README.txt](package/README.txt) is the
+instruction sheet shipped in that package.
 
 - The first time, it builds the packer and asks for your CurseForge API key (it offers
   to save the key on the PC so you are only asked once).
@@ -62,7 +65,8 @@ java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpac
 | Option | Default | Meaning |
 |---|---|---|
 | `--api-key <key>` | env `CURSEFORGE_API_KEY` | CurseForge API key |
-| `--clientonly <path>` | `./clientonly.txt` | Client-only pattern file. Must exist (may be empty). |
+| `--clientonly-url <url>` | this repo's `clientonly.txt` on GitHub | Shared client-only list, fetched first on every run (`github.com/.../blob/...` links work too; `none` skips it). For a private repo set `CF_PACKER_GITHUB_TOKEN`. |
+| `--clientonly <path>` | `./clientonly.txt`, else the one beside the jar | Local client-only list, used when the shared one can't be fetched. |
 | `--output <dir>` | `./output` | Where the zip is written |
 | `--work-dir <dir>` | `./work` | Scratch space; each run uses `<work-dir>/<slug>-<fileId>/` |
 | `--keep-work` | off | Keep the work folder after a successful run |
@@ -149,6 +153,12 @@ by every later pack that needs the same file.
 8. **Zip** the folder's contents (at the zip root) to
    `<output>/<ModpackName>_<version>.zip`. The work folder is then deleted unless
    `--keep-work`.
+9. **Payload folder** `<output>/<ModpackName>_payload/` (not zipped), for the resource
+   library: `payload.txt` and `payload.json` with Slug, Title, Subtitle, Description,
+   Developer, Release Date (MM/DD/YYYY), Theme, Tags and Setup Notes (empty), plus
+   `icon.<ext>` (the CurseForge logo) and `description_full.txt`. Hero and Spotlight
+   images are not produced. Theme: yellow for All the Mods packs, blue for LunaPixel,
+   Technic/Tekkit and FTB packs, green otherwise.
 
 ### The generated server
 

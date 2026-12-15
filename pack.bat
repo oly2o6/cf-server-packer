@@ -1,6 +1,7 @@
 @echo off
-rem cf-server-packer: double-click, paste a CurseForge modpack link, get a tested server zip.
-rem Zips go to the "output" folder, logs to the "logs" folder, both next to this file.
+rem cf-server-packer: double-click, paste a CurseForge modpack link, get a tested server zip
+rem plus a <ModpackName>_payload folder. Both go to the "output" folder, logs to "logs",
+rem both next to this file.
 setlocal
 cd /d "%~dp0"
 title cf-server-packer
@@ -11,8 +12,15 @@ echo   Turns a CurseForge modpack link into a tested server zip.
 echo ============================================================
 echo.
 
-rem ---- build the packer the first time ------------------------------------
-if exist build\cf-server-packer.jar goto :have_jar
+rem ---- the packer jar: next to this file (package), else build\ (source checkout) ----
+set "JAR=cf-server-packer.jar"
+if exist "%JAR%" goto :have_jar
+set "JAR=build\cf-server-packer.jar"
+if exist "%JAR%" goto :have_jar
+if not exist build.ps1 (
+    echo cf-server-packer.jar is missing. Put it in the same folder as this file.
+    goto :end_fail
+)
 echo Building the packer (first run only)...
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 if errorlevel 1 (
@@ -24,9 +32,9 @@ if errorlevel 1 (
 
 rem ---- a Java 21+ that can run the packer -----------------------------------
 set "RUNJAVA="
-java -cp build\cf-server-packer.jar cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=java"
+java -cp "%JAR%" cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=java"
 for /d %%D in ("%ProgramFiles%\Java\*" "%ProgramFiles%\Eclipse Adoptium\*" "%ProgramFiles%\Microsoft\*" "%ProgramFiles%\Zulu\*" "%ProgramFiles%\Amazon Corretto\*" "%ProgramFiles%\BellSoft\*") do (
-    if not defined RUNJAVA if exist "%%~D\bin\java.exe" "%%~D\bin\java.exe" -cp build\cf-server-packer.jar cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=%%~D\bin\java.exe"
+    if not defined RUNJAVA if exist "%%~D\bin\java.exe" "%%~D\bin\java.exe" -cp "%JAR%" cfpacker.Main --help >nul 2>&1 && set "RUNJAVA=%%~D\bin\java.exe"
 )
 if not defined RUNJAVA (
     echo Java 21 or newer is needed to run the packer, and none was found.
@@ -59,12 +67,12 @@ echo Packing %URL%
 echo Log: %~dp0%LOG%
 echo.
 
-"%RUNJAVA%" -jar build\cf-server-packer.jar "%URL%" --log "%LOG%"
+"%RUNJAVA%" -jar "%JAR%" "%URL%" --log "%LOG%"
 set "CODE=%errorlevel%"
 
 echo.
 if "%CODE%"=="0" (
-    echo DONE. The server zip is in %~dp0output
+    echo DONE. The server zip and the ModpackName_payload folder are in %~dp0output
     start "" "%~dp0output"
 ) else (
     echo FAILED with exit code %CODE%. The reason is above and in the log:

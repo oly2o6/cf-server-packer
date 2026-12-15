@@ -15,7 +15,10 @@ public final class Main {
 
             Options:
               --api-key <key>        CurseForge API key (default: env CURSEFORGE_API_KEY)
-              --clientonly <path>    client-only patterns file (default: ./clientonly.txt; must exist)
+              --clientonly-url <url> shared client-only list, fetched first (default: the
+                                     cf-server-packer GitHub repo's clientonly.txt; "none" = skip)
+              --clientonly <path>    local client-only list, used if the shared one can't be
+                                     fetched (default: ./clientonly.txt, else the one beside the jar)
               --output <dir>         where the zip goes (default: ./output)
               --work-dir <dir>       scratch folder (default: ./work)
               --keep-work            keep the work folder after a successful run
@@ -116,6 +119,7 @@ public final class Main {
         String modpack;
         String apiKey;
         Path clientOnly = Path.of("clientonly.txt");
+        String clientOnlyUrl = ClientOnly.DEFAULT_URL;
         Path output = Path.of("output");
         Path workDir = Path.of("work");
         boolean keepWork;
@@ -139,6 +143,7 @@ public final class Main {
                     case "-h", "--help" -> { return null; }
                     case "--api-key" -> o.apiKey = value(args, ++i, a);
                     case "--clientonly" -> o.clientOnly = Path.of(value(args, ++i, a));
+                    case "--clientonly-url" -> o.clientOnlyUrl = value(args, ++i, a);
                     case "--output" -> o.output = Path.of(value(args, ++i, a));
                     case "--work-dir" -> o.workDir = Path.of(value(args, ++i, a));
                     case "--keep-work" -> o.keepWork = true;

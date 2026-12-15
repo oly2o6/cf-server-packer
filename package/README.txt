@@ -1,0 +1,79 @@
+cf-server-packer
+================
+
+Turns a CurseForge modpack link into:
+  - a tested Minecraft server zip              output\<ModpackName>_<version>.zip
+  - a resource library payload folder          output\<ModpackName>_payload\
+
+WHAT'S IN THIS FOLDER
+  pack.bat               double-click this to use the packer
+  cf-server-packer.jar   the packer itself
+  clientonly.txt         backup copy of the client-only mod list (see below)
+  README.txt             this file
+
+ONE-TIME SETUP (per PC)
+  1. Java 21 or newer, to run the packer.
+     Download Eclipse Temurin 21 (JDK) from https://adoptium.net and install it.
+  2. The Java version(s) the modpacks need for the boot test:
+        Minecraft below 1.17       -> Java 8
+        Minecraft 1.17 to 1.20.4   -> Java 17
+        Minecraft 1.20.5 to 1.21.x -> Java 21
+        Minecraft 26.x             -> Java 25
+     Install them from https://adoptium.net as well. The packer finds them by itself.
+  3. bash, for the boot test: Git for Windows (https://git-scm.com/download/win)
+     or WSL (run "wsl --install" in an admin PowerShell, then restart).
+  4. A CurseForge API key. pack.bat asks for it the first time and can save it
+     on the PC so you are not asked again.
+
+HOW TO USE
+  1. Double-click pack.bat.
+  2. Paste the modpack's CurseForge link, e.g.
+        https://www.curseforge.com/minecraft/modpacks/dimensional-cultivation
+     and press Enter. To pack an older version, use that file's link
+     (it ends in /files/<number>).
+  3. Wait. It downloads the pack, removes client-only mods, boots the server
+     once to prove it starts and stops cleanly, then writes the zip and the
+     payload folder. A typical pack takes a few minutes.
+  4. When it says DONE, the "output" folder opens.
+  5. It asks if you want to pack another modpack.
+
+THE PAYLOAD FOLDER (output\<ModpackName>_payload\)
+  payload.txt            the resource library fields, ready to copy:
+                         Slug, Title, Subtitle, Developer, Release Date, Theme,
+                         Tags, Setup Notes (left empty), Icon Image, Description
+  payload.json           the same fields as JSON
+  icon.png (or .jpg)     the pack's CurseForge icon, for "Icon Image"
+  description_full.txt   the pack's full CurseForge description
+  Hero and Spotlight images are not included.
+
+  Where the values come from:
+    Slug, Title, Subtitle  the CurseForge project's slug, name and summary
+    Description            the opening paragraphs of the CurseForge description
+                           (the full text is in description_full.txt)
+    Developer              the CurseForge project's author(s)
+    Release Date           the date the project was created on CurseForge (MM/DD/YYYY)
+    Tags                   the CurseForge categories
+    Theme                  yellow for All the Mods packs; blue for LunaPixel,
+                           Technic/Tekkit and FTB packs; green for everything else
+  Check them before publishing: they are a starting point, not a final copy.
+
+THE CLIENT-ONLY MOD LIST
+  Every run first downloads the shared list from
+    https://github.com/oly2o6/cf-server-packer/blob/main/clientonly.txt
+  so everyone always uses the latest version. If GitHub can't be reached, the
+  clientonly.txt in this folder is used instead (the log says which one).
+  To change the list for everyone, edit it on GitHub.
+
+LOGS
+  Everything shown on screen is saved to logs\pack_<date>_<time>.log.
+  Send that file when asking for help with a pack that failed.
+
+IF IT FAILS
+  The message above "FAILED" says why. The most common ones:
+  - Not a modpack link           use the modpack's page on curseforge.com
+  - Java N is needed             install that Java version (see setup step 2)
+  - no working bash              install Git for Windows or WSL (setup step 3)
+  - mods could not be downloaded open the printed links in a browser, download
+                                 the files into the "blocked-mods" folder, run again
+  - boot test failed             usually a client-only mod crashing the server;
+                                 add it to the client-only list on GitHub

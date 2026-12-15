@@ -59,8 +59,7 @@ final class Packer {
     }
 
     void run() throws Exception {
-        ClientOnly clientOnly = ClientOnly.load(o.clientOnly);
-        System.out.println("clientonly: " + clientOnly.size() + " pattern(s) from " + o.clientOnly.toAbsolutePath());
+        ClientOnly clientOnly = ClientOnly.fetchOrLoad(http, o.clientOnlyUrl, o.clientOnly);
 
         // 1. resolve the project
         Target t = parseTarget(o.modpack);
@@ -197,6 +196,8 @@ final class Packer {
         Path zip = o.output.toAbsolutePath().resolve(sanitize(packName) + "_" + sanitize(version) + ".zip");
         Zipper.zip(server, zip);
         System.out.println("Created " + zip + " (" + (Files.size(zip) / 1024 / 1024) + " MB)");
+        Path payload = Payload.write(http, cf, mod, file, o.output.toAbsolutePath(), sanitize(packName) + "_payload");
+        System.out.println("Created " + payload + " (resource library fields and icon)");
 
         if (!o.keepWork) {
             Files2.deleteTree(work);
