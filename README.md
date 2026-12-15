@@ -162,19 +162,18 @@ Modern Forge (1.17+) and NeoForge launch through
 
 ## The clientonly file
 
-One pattern per line, matched case-insensitively against jar **file names** in `mods/`.
+One entry per line, matched case-insensitively against jar **file names** in `mods/`.
+`#` starts a comment; blank lines are ignored. There are three kinds of line:
 
-- `#` starts a comment; blank lines are ignored.
-- `*` matches any run of characters, `?` one character.
-- A pattern must match the whole file name, so a line without wildcards is an exact file
-  name. Use `name-*` for "starts with".
+| Line | Kind | Matches |
+|---|---|---|
+| `sodium` | mod name (no wildcard, no `.jar`) | file names starting with `sodium` followed by `-`, `_`, `+`, `.`, a space, a digit or the end: `sodium-fabric-0.5.11.jar`, `Sodium_1.0.jar`, `sodium1.20.jar`; **not** `sodiumextra-1.0.jar`. Separators are ignored on both sides, so `auto-third-person` matches `autothirdperson-1.2.0.jar`. |
+| `cwb-` | mod name ending in a separator | anything starting with `cwb-` |
+| `OptiFine_1.12.2_HD_U_G5.jar` | exact file name (ends in `.jar`) | only that file |
+| `*zoom*` | wildcard (`*` any characters, `?` one) | the whole file name against the pattern |
 
-```
-# exact file
-OptiFine_1.12.2_HD_U_G5.jar
-# any version
-oculus-*
-```
+Mod names are the usual way to list a mod: add the first part of its jar name, before the
+version.
 
 The file must exist (exit code 2 otherwise); an empty file is fine. See the shipped
 [clientonly.txt](clientonly.txt) for a starting list.

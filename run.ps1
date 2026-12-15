@@ -5,7 +5,7 @@
 # ---- settings -----------------------------------------------------------------
 
 # CurseForge modpack link. Add /files/<id> at the end to pin one version.
-$Modpack = 'https://www.curseforge.com/minecraft/modpacks/into-the-backrooms-found-footage-horror'
+$Modpack = 'https://www.curseforge.com/minecraft/modpacks/all-the-mods-10-sky'
 
 # Java installs to try, in order. The packer accepts only the version the pack's
 # Minecraft version needs, so the right one is picked automatically.

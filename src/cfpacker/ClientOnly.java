@@ -6,16 +6,30 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * The clientonly list: one pattern per line, '#' starts a comment, case-insensitive, matched
- * against whole jar file names. '*' matches any run of characters and '?' one character, so a
- * line without wildcards must equal the file name.
+ * The clientonly list: one entry per line, '#' starts a comment, case-insensitive, matched
+ * against jar file names. Three kinds of line:
+ * <ul>
+ *   <li>with '*' or '?': a wildcard pattern for the whole file name;</li>
+ *   <li>ending in ".jar": an exact file name;</li>
+ *   <li>anything else: a mod name. It matches a file name that starts with the name, where
+ *       separators ('-', '_', '+', '.', space) are ignored on both sides, and the name is
+ *       followed by a separator, a digit or the end. So "auto-third-person" matches
+ *       "autothirdperson-1.2.0.jar", "sodium" matches "Sodium_1.0.jar" and "sodium1.20.jar",
+ *       but not "sodiumextra-1.0.jar". A name ending in a separator ("cwb-") matches
+ *       anything that starts with it.</li>
+ * </ul>
  */
 public final class ClientOnly {
+    /** Characters treated as word separators in mod names and jar names. */
+    static final String SEPARATORS = "-_+. ";
+
     private final List<String> lines = new ArrayList<>();
-    private final List<Pattern> patterns = new ArrayList<>();
+    private final List<Predicate<String>> matchers = new ArrayList<>();
 
     public static ClientOnly load(Path file) {
         if (!Files.isRegularFile(file)) {
@@ -37,9 +51,40 @@ public final class ClientOnly {
             line = line.strip();
             if (line.isEmpty()) continue;
             c.lines.add(line);
-            c.patterns.add(Pattern.compile(globToRegex(line), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
+            c.matchers.add(matcher(line));
         }
         return c;
+    }
+
+    static Predicate<String> matcher(String line) {
+        if (line.indexOf('*') >= 0 || line.indexOf('?') >= 0 || line.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+            Pattern p = Pattern.compile(globToRegex(line), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            return f -> p.matcher(f).matches();
+        }
+        return f -> nameMatches(line, f);
+    }
+
+    static boolean isSep(char c) {
+        return SEPARATORS.indexOf(c) >= 0;
+    }
+
+    /** The mod-name rule (see the class comment). */
+    static boolean nameMatches(String name, String fileName) {
+        String f = fileName.toLowerCase(Locale.ROOT);
+        int j = 0;
+        boolean any = false;
+        for (char c : name.toLowerCase(Locale.ROOT).toCharArray()) {
+            if (isSep(c)) continue;
+            while (any && j < f.length() && isSep(f.charAt(j))) j++;
+            if (j >= f.length() || f.charAt(j) != c) return false;
+            j++;
+            any = true;
+        }
+        if (!any) return false;
+        if (isSep(name.charAt(name.length() - 1))) return true;
+        if (j == f.length()) return true;
+        char next = f.charAt(j);
+        return isSep(next) || Character.isDigit(next);
     }
 
     static String globToRegex(String glob) {
@@ -57,15 +102,15 @@ public final class ClientOnly {
         return b.toString();
     }
 
-    /** The pattern line that matches {@code fileName}, or null. */
+    /** The line that matches {@code fileName}, or null. */
     public String match(String fileName) {
-        for (int i = 0; i < patterns.size(); i++) {
-            if (patterns.get(i).matcher(fileName).matches()) return lines.get(i);
+        for (int i = 0; i < matchers.size(); i++) {
+            if (matchers.get(i).test(fileName)) return lines.get(i);
         }
         return null;
     }
 
     public int size() {
-        return patterns.size();
+        return matchers.size();
     }
 }

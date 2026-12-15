@@ -62,16 +62,33 @@ easy to change; say which you want different.
 
 ## clientonly
 
-11. **Exact-match rule.** Every pattern must match the whole jar file name, so a line
-    without `*`/`?` is an exact file name; `sodium` will not match `sodium-0.5.jar`, you
-    need `sodium-*`. Matching is case-insensitive.
+11. **Matching rules** (case-insensitive, against the jar file name). The brief asked that
+    a line without wildcards match the whole file name. That still holds for lines ending
+    in `.jar`. Your list of client-only mods is mod names, though, so a line with no
+    wildcard and no `.jar` is a **mod name**, an implicit "name, then anything" wildcard:
+    it matches file names that start with the name followed by `-`, `_`, `+`, `.`, a
+    space, a digit or the end (`sodium` matches `sodium-fabric-0.5.jar` and
+    `sodium1.20.jar`, not `sodiumextra-1.0.jar` or `xsodium-1.0.jar`). Separators are
+    ignored on both sides, because list names and jar names often differ only in them
+    (`auto-third-person` vs `autothirdperson-1.2.0.jar`, `beehivetooltips` vs
+    `beehive-tooltips-1.1.0.jar`). A mod name that already ends in a separator (`cwb-`)
+    matches anything starting with it. `*`/`?` lines are globs over the whole name.
+    It is deliberately **not** a plain `name*` prefix: checked against real CurseForge and
+    Modrinth jars, `bao*` would remove `baobabtree` (a server mod), `nebs*` would remove
+    `NebsConfigLib`, `skybox*` would remove `skyboxify`, `fw*`/`sf*` would remove anything
+    starting with those letters (e.g. `sfm`, Super Factory Manager). To catch a jar whose
+    name continues with letters (e.g. `BlockprintsMod-1.0.jar`), add a wildcard line such
+    as `blockprints*`.
 12. **Only top-level jars in `mods/`** are checked for deletion; sub-folders of `mods/`
     are left alone. Manifest files going to `datapacks/` are not checked.
 13. **The shipped `clientonly.txt` is live, not just an example:** it is the default
-    `--clientonly` file and contains a short list of well-known client-only mods (Sodium,
-    Embeddium, Rubidium, Oculus, Iris, OptiFine, Entity Culling, Not Enough Animations,
-    3D Skin Layers, BetterF3, Zoomify, Legendary Tooltips, Toast Control, FancyMenu, Drippy
-    Loading Screen). Review it before relying on it.
+    `--clientonly` file and holds your list of about 450 client-only mod names, plus 3D
+    Skin Layers, Zoomify and Toast Control from the first version. Your
+    `*Hide Key Binding` became `*Hide Key Binding*` (with only a leading `*` it could
+    never match a name ending in `.jar`), and the duplicate `boatiview` was dropped.
+    Libraries in the list (`boxlib`, `mafglib`, `tlib`, `toadlib`, `renderlib`,
+    `transliterationlib`, `watermedia`, ...) are removed too; if a server-side mod in some
+    pack needs one, that pack's boot test fails and the library needs taking off the list.
 14. **clientonly is not applied to the client-only *folders*.** `resourcepacks/`,
     `shaderpacks/` and `options.txt` are always removed regardless of the list.
 
