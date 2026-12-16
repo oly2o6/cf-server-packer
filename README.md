@@ -233,8 +233,8 @@ The file must exist (exit code 2 otherwise); an empty file is fine. See the ship
 | 4 | Required files whose authors block API downloads could not be found in the blocked-mods folder, Downloads, Modrinth or the CDN (listed with download links); download them by hand, add them to clientonly, or rerun with `--allow-missing` |
 | 5 | Environment: no working bash, or no Java of the required version |
 | 6 | Boot test failed: crash, timeout, or non-zero exit after `stop` |
-| 8 | CurseForge rejected the API key (HTTP 401/403). The message says where the key came from, its length and first/last 2 characters (never the whole key), and whether it looks cut short by `$` expansion or simply old. pack.bat then offers to enter a new key |
 | 7 | A file or folder name in the server uses a character other than `A-Z a-z 0-9 - _ . + ' & ( ) [ ]` and space (each one is listed, relative to the server folder, with the characters at fault). Checked before the boot test; nothing is zipped |
+| 8 | CurseForge rejected the API key (HTTP 401/403). The message says where the key came from, its length and first/last 2 characters (never the whole key), and whether it looks cut short by `$` expansion or simply old. pack.bat then offers to enter a new key |
 
 Nothing is zipped for any non-zero exit code.
 
