@@ -10,6 +10,7 @@ public class PackException extends RuntimeException {
     public static final int MISSING_FILES = 4;
     public static final int ENVIRONMENT = 5;
     public static final int BOOT_TEST = 6;
+    public static final int BAD_NAMES = 7;
 
     public final int exitCode;
 

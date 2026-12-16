@@ -149,7 +149,9 @@ by every later pack that needs the same file.
    launcher (any installer the server pack shipped is removed first, so there is exactly
    one); a `start.sh`; `jvm_args.txt`; and `eula.txt` with `eula=true` (the EULA is
    accepted on your behalf).
-7. **Boot test:** the folder is copied to `<work>/boot-test/`, the copy's
+7. **Name check, then boot test:** every file and folder name in the server must use only
+   `A-Z a-z 0-9 - _ .`; otherwise the run stops before the boot test with exit code 7 and
+   lists each offending path with its bad characters. Then the folder is copied to `<work>/boot-test/`, the copy's
    `server.properties` gets a free port, and `start.sh` is run. When the server prints
    `Done (` the packer sends `stop` and requires exit code 0. A crash, a timeout or a
    non-zero exit stops the run (exit code 6), prints the end of the log, and keeps the
@@ -215,6 +217,7 @@ The file must exist (exit code 2 otherwise); an empty file is fine. See the ship
 | 4 | Required files whose authors block API downloads could not be found in the blocked-mods folder, Downloads, Modrinth or the CDN (listed with download links); download them by hand, add them to clientonly, or rerun with `--allow-missing` |
 | 5 | Environment: no working bash, or no Java of the required version |
 | 6 | Boot test failed: crash, timeout, or non-zero exit after `stop` |
+| 7 | A file or folder name in the server uses a character other than `A-Z a-z 0-9 - _ .` (each one is listed, relative to the server folder, with the characters at fault). Checked before the boot test; nothing is zipped |
 
 Nothing is zipped for any non-zero exit code.
 

@@ -248,3 +248,12 @@ easy to change; say which you want different.
     is deleted before the uniformly named one is added, so `start.sh` and the zip agree on
     a single installer. The pack's own start scripts (`startserver.sh` etc.) still stay
     (item 17).
+43. **Name check (exit 7).** After all files are in place (clientonly removal, `remove:`
+    paths, loader files and scripts) and before the boot test, every file and folder name
+    must match `[A-Za-z0-9._-]+`. Anything else (spaces, `+`, `'`, brackets, accented or
+    non-Latin letters) fails the run with every offending path listed and the characters
+    named. A rejected folder is listed once, not its contents. Nothing is renamed
+    automatically: mods, quests and scripts can refer to files by name, so a rename could
+    break the server silently. This is strict: `+` is normal in mod versions
+    (`fabric-api-0.92.12+1.20.1.jar`), so most Fabric packs and big packs fail. ATM10 8.7
+    has 63 such names (25 jars, 38 kubejs and config paths), and Into the Backrooms 4 jars.

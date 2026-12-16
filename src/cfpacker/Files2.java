@@ -22,6 +22,57 @@ import java.util.zip.ZipFile;
 public final class Files2 {
     private Files2() {}
 
+    /** The only characters allowed in a file or folder name of the server. */
+    static final java.util.regex.Pattern SAFE_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]+");
+
+    /**
+     * Server-relative paths (forward slashes) of every file or folder whose own name has a
+     * character other than A-Z, a-z, 0-9, '-', '_' or '.'. The contents of a rejected folder
+     * are not listed separately. Sorted.
+     */
+    public static List<String> badNames(Path root) throws IOException {
+        List<String> bad = new ArrayList<>();
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) {
+                if (d.equals(root) || isSafe(d)) return FileVisitResult.CONTINUE;
+                bad.add(rel(d) + "/");
+                return FileVisitResult.SKIP_SUBTREE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path f, BasicFileAttributes a) {
+                if (!isSafe(f)) bad.add(rel(f));
+                return FileVisitResult.CONTINUE;
+            }
+
+            private boolean isSafe(Path p) {
+                return SAFE_NAME.matcher(p.getFileName().toString()).matches();
+            }
+
+            private String rel(Path p) {
+                return root.relativize(p).toString().replace('\\', '/');
+            }
+        });
+        bad.sort(String.CASE_INSENSITIVE_ORDER);
+        return bad;
+    }
+
+    /** The disallowed characters of the last name in {@code path}, e.g. "space, '+'". */
+    public static String badChars(String path) {
+        String name = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        name = name.substring(name.lastIndexOf('/') + 1);
+        Set<String> out = new LinkedHashSet<>();
+        name.codePoints().forEach(c -> {
+            if (!SAFE_NAME.matcher(new String(Character.toChars(c))).matches()) {
+                out.add(c == ' ' ? "space" : c < 0x20 || c == 0x7f ? String.format("control U+%04X", c)
+                        : c > 0x7e ? String.format("\"%s\" (U+%04X)", new String(Character.toChars(c)), c)
+                        : "\"" + (char) c + "\"");
+            }
+        });
+        return String.join(", ", out);
+    }
+
     /** Reads one entry of a zip as UTF-8 text, or null if absent. */
     public static String readEntry(Path zip, String name) throws IOException {
         try (ZipFile z = new ZipFile(zip.toFile())) {

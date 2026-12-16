@@ -90,3 +90,6 @@ IF IT FAILS
                                  the files into the "blocked-mods" folder, run again
   - boot test failed             usually a client-only mod crashing the server;
                                  add it to the client-only list on GitHub
+  - file or folder names         a name uses something other than A-Z a-z 0-9
+    (exit code 7)                - _ . (a space, +, an accent...). Every one is
+                                 listed with the character at fault.
