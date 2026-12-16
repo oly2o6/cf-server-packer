@@ -5,6 +5,9 @@ Turns a CurseForge modpack link into:
   - a tested Minecraft server zip              output\<ModpackName>_<version>.zip
   - a resource library payload folder          output\<ModpackName>_payload\
 
+The version is in this folder's name (cf-server-packer-<version>) and on the
+first line of every log. A newer package always has a higher version.
+
 WHAT'S IN THIS FOLDER
   pack.bat               double-click this to use the packer
   cf-server-packer.jar   the packer itself

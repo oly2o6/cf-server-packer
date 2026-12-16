@@ -35,12 +35,27 @@ public final class Main {
               --threads <n>          parallel downloads (default: 8)
               --verbose              echo all server output during the boot test
               --log <file>           also write everything shown on screen to this file (appends)
+              --version              show the packer's version
               -h, --help             show this help
             """;
 
+    /** The packer's version, from the VERSION file stamped in at build time. */
+    static String version() {
+        try (java.io.InputStream in = Main.class.getResourceAsStream("version.txt")) {
+            return in == null ? "dev" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+        } catch (java.io.IOException e) {
+            return "dev";
+        }
+    }
+
     public static void main(String[] args) {
         int code;
+        if (args.length == 1 && args[0].equals("--version")) {
+            System.out.println("cf-server-packer " + version());
+            System.exit(PackException.OK);
+        }
         java.io.OutputStream logFile = startLog(args);
+        if (logFile == null) System.out.println("cf-server-packer " + version());
         try {
             Options o = Options.parse(args);
             if (o == null) {
@@ -86,7 +101,7 @@ public final class Main {
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND));
             System.setOut(tee(System.out, file));
             System.setErr(tee(System.err, file));
-            System.out.println("[" + java.time.LocalDateTime.now().withNano(0) + "] cf-server-packer, log " + p);
+            System.out.println("[" + java.time.LocalDateTime.now().withNano(0) + "] cf-server-packer " + version() + ", log " + p);
             return file;
         } catch (java.io.IOException | RuntimeException e) {
             System.err.println("Warning: cannot write log file " + path + ": " + e.getMessage());

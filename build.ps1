@@ -9,7 +9,11 @@ $sources = Get-ChildItem -Recurse -Filter *.java -Path src | ForEach-Object { $_
 & javac --release 21 -encoding UTF-8 -Xlint:all -Werror -d build/classes $sources
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 
+# version shown by the packer (read from VERSION; package.ps1 bumps it)
+$version = (Get-Content -Raw VERSION).Trim()
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'build/classes/cfpacker/version.txt'), $version)
+
 & jar --create --file build/cf-server-packer.jar --main-class cfpacker.Main -C build/classes .
 if ($LASTEXITCODE -ne 0) { throw "jar failed" }
 
-Write-Host "Built build/cf-server-packer.jar"
+Write-Host "Built build/cf-server-packer.jar (version $version)"

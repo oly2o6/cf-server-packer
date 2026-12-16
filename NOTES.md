@@ -259,3 +259,11 @@ easy to change; say which you want different.
     with the characters ATM10 8.7 uses (`+` in jar versions, spaces, `'`, `&`, brackets in
     kubejs folders and jar names), which you confirmed are fine. ATM10 8.7 and Into the
     Backrooms 2.0.9 now pass.
+44. **Package versioning.** `VERSION` holds the version of the newest package (first:
+    1.0.2). `package.ps1` bumps it *before* building, so every package gets a new
+    number and the jar inside reports the same one (`--version`, first log line). Patch
+    by default; `-Minor` / `-Major` for bigger changes. The script does not commit or tag:
+    commit `VERSION` yourself. A jar built with `build.ps1` between packages carries the
+    last packaged number (it is not a released package). Old zips in `dist\` are kept.
+    The jar keeps its plain name inside the package because pack.bat looks for
+    `cf-server-packer.jar`.

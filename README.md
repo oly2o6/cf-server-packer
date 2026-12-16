@@ -20,7 +20,21 @@ Needs a JDK 21 or newer (`javac` and `jar` on PATH). The output targets Java 21.
 ./build.sh
 ```
 
-Both produce `build/cf-server-packer.jar`.
+Both produce `build/cf-server-packer.jar`, stamped with the version in `VERSION`
+(`java -jar build/cf-server-packer.jar --version`; also the first line of every run and log).
+
+### Colleague package
+
+```powershell
+powershell -ExecutionPolicy Bypass -File package.ps1
+```
+
+Every run bumps `VERSION` first (patch: 1.0.2 → 1.0.3; `-Minor` → 1.1.0; `-Major` → 2.0.0),
+builds the jar with it, and writes `dist\cf-server-packer-<version>.zip` containing a
+`cf-server-packer-<version>\` folder with `pack.bat`, `cf-server-packer.jar`,
+`clientonly.txt` and `README.txt` (from [package/README.txt](package/README.txt)). It
+refuses to overwrite an existing zip of the same version. Commit the changed `VERSION`
+afterwards so the next package gets the next number.
 
 ## Quick start: pack.bat (Windows)
 
