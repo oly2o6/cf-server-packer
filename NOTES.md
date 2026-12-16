@@ -174,7 +174,7 @@ easy to change; say which you want different.
     CurseForge project name. An existing zip with the same name is replaced.
 32. **Work folder:** each run starts from an empty `<work-dir>/<slug>-<fileId>/`. Nothing is
     cached between runs. After success it is deleted (and `<work-dir>` too if then empty)
-    unless `--keep-work`.
+    unless `--keep-work`. A failed run keeps it, and `--resume` continues from it (item 46).
 33. **Only one modpack per run.** Run the jar once per pack for batch jobs.
 
 ## Payload folder and shared list
@@ -279,3 +279,24 @@ easy to change; say which you want different.
     caught earlier (exit 2). pack.bat offers to enter a new key after exit 8 and retries
     the same pack; before, a saved wrong key could only be fixed by hand in the Windows
     environment variables dialog. Network errors keep exit 3.
+46. **Retry from the failed step (`--resume`).** Once the server folder is built, the run
+    writes `progress.json` in its work folder: the project and file id, the stage reached
+    (`assembled`, then `server-files` once the loader installer and start scripts are
+    written) and any files still missing. `--resume` finds the stopped run of the same
+    pack (the pinned file's folder, else the most recently changed one), skips every
+    download, and repeats only:
+    - the clientonly removal and `remove:` paths, so a list fix applies (a mod someone put
+      back by hand that is on the list is removed again);
+    - the missing-file check, if the run stopped there: a file now in the server folder
+      with the right SHA-1, or now on the clientonly list, counts as fixed; the rest go
+      through blocked-mods, Downloads, Modrinth and the CDN again. Files that no longer
+      exist on CurseForge can't be checked, so a resume only warns about them;
+    - the loader files and scripts, only if they weren't written yet (hand edits to
+      start.sh or jvm_args.txt survive; `--memory` on a resume doesn't change them);
+    - the name check, the boot test (always on a fresh copy of the server folder, so
+      edits belong in `server/`, not `boot-test/`), the zip and the payload.
+    A failure after the server folder is built ends with its path and the `--resume`
+    hint. Failures before that (link, network, key, missing Java/bash found early) leave
+    nothing worth keeping, so `--resume` then just runs from the beginning. pack.bat offers
+    "R to retry" after exit 3, 4, 5, 6 and 7, and passes `--resume`; a normal run of the
+    same pack still starts over and deletes the old work folder.

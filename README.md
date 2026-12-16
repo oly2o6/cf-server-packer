@@ -50,6 +50,9 @@ instruction sheet shipped in that package.
 - Everything shown on screen is also saved to `logs\pack_<date>_<time>.log`, including the
   full Minecraft server console from the boot test (pack.bat runs with `--verbose`). Send
   that file when asking for help with a failed pack.
+- After most failures it asks **R to retry from the step that failed**: fix the problem
+  (for example in the server folder the message names), press R, and it carries on with
+  `--resume` without downloading the pack again, so manual fixes are kept.
 - At the end it asks whether to pack another modpack.
 
 The PC needs: a JDK 21 or newer (to build and run the packer), the Java version each pack
@@ -87,6 +90,7 @@ java -jar build\cf-server-packer.jar https://www.curseforge.com/minecraft/modpac
 | `--output <dir>` | `./output` | Where the zip is written |
 | `--work-dir <dir>` | `./work` | Scratch space; each run uses `<work-dir>/<slug>-<fileId>/` |
 | `--keep-work` | off | Keep the work folder after a successful run |
+| `--resume` | off | Continue a run that stopped after the server folder was built (exit 4, 5, 6 or 7), after fixing it by hand in `<work-dir>/<pack>-<fileId>/server/`. Nothing is downloaded again; the clientonly list is re-applied, the missing-file check, name check, boot test (on a fresh copy) and zip run again. With nothing to resume it is a normal run. pack.bat offers this after a failure |
 | `--blocked-dir <dir>` | `./blocked-mods` | Hand-downloaded files for mods whose authors block API downloads; reused across runs |
 | `--downloads-dir <dir>` | `~/Downloads` | Also look here for hand-downloaded files (copied into the blocked-mods folder) |
 | `--no-cdn` | off | Don't fetch API-blocked files from the CurseForge CDN (see NOTES.md item 7) |

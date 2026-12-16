@@ -85,14 +85,27 @@ LOGS
   "  | "). Send that file when asking for help with a pack that failed.
 
 IF IT FAILS
-  The message above "FAILED" says why. The most common ones:
+  The message above "FAILED" says why, and for most problems pack.bat then asks:
+     Press R to retry from the step that failed, or N to stop
+  Fix the problem first (the window can stay open), then press R. The pack is
+  not downloaded again, so anything you changed by hand is kept.
+  The message names the server folder to fix things in, e.g.
+     work\<pack>-<number>\server\
+  Change files there: remove or replace a mod in its "mods" folder, rename a
+  file, or put a missing mod in it. Don't edit the "boot-test" folder next to
+  it; the boot test always runs again on a fresh copy of "server".
+  Retrying also re-applies the client-only list, so adding a mod to the list
+  on GitHub and pressing R removes it too.
+
+  The most common problems:
   - Not a modpack link           use the modpack's page on curseforge.com
   - Java N is needed             install that Java version (see setup step 2)
   - no working bash              install Git for Windows or WSL (setup step 3)
   - mods could not be downloaded open the printed links in a browser, download
-                                 the files into the "blocked-mods" folder, run again
+                                 the files into the "blocked-mods" folder, press R
   - boot test failed             usually a client-only mod crashing the server;
-                                 add it to the client-only list on GitHub
+                                 delete it from the server folder's mods (or add
+                                 it to the client-only list on GitHub), press R
   - CurseForge rejected the      the message says the key's length and what looks
     API key (exit code 8)        wrong. pack.bat offers to enter a new key. To
                                  change or remove a saved key by hand: Start ->

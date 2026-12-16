@@ -58,16 +58,17 @@ set "URL="
 set /p "URL=Paste the CurseForge modpack link and press Enter: "
 if not defined URL goto :ask
 set "URL=%URL:"=%"
+set "RESUME="
 
 :run
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"') do set "STAMP=%%T"
 set "LOG=logs\pack_%STAMP%.log"
 echo.
-echo Packing %URL%
+if defined RESUME (echo Retrying %URL% from the step that failed) else echo Packing %URL%
 echo Log: %~dp0%LOG%
 echo.
 
-"%RUNJAVA%" -jar "%JAR%" "%URL%" --log "%LOG%" --verbose
+"%RUNJAVA%" -jar "%JAR%" "%URL%" --log "%LOG%" --verbose %RESUME%
 set "CODE=%errorlevel%"
 
 echo.
@@ -78,12 +79,26 @@ if "%CODE%"=="0" (
     echo FAILED with exit code %CODE%. The reason is above and in the log:
     echo   %~dp0%LOG%
     if "%CODE%"=="2" echo   Check the link: it must be a CurseForge modpack page, like https://www.curseforge.com/minecraft/modpacks/name
-    if "%CODE%"=="3" echo   CurseForge could not be reached. Check your internet connection, then run again.
+    if "%CODE%"=="3" echo   CurseForge could not be reached. Check your internet connection, then retry.
     if "%CODE%"=="8" echo   CurseForge rejected the API key: the lines above say what looks wrong with it.
-    if "%CODE%"=="4" echo   Some mods could not be downloaded: download them from the links above into the blocked-mods folder, then run again.
-    if "%CODE%"=="5" echo   A program is missing on this PC: install what the message above names, then run again.
-    if "%CODE%"=="6" echo   The server failed to start: usually a client-only mod. Add it to clientonly.txt and run again.
-    if "%CODE%"=="7" echo   Some file or folder names use characters that are not allowed: they are listed above.
+    if "%CODE%"=="4" echo   Some mods could not be downloaded: download them from the links above into the blocked-mods folder, then retry.
+    if "%CODE%"=="5" echo   A program is missing on this PC: install what the message above names, then retry.
+    if "%CODE%"=="6" echo   The server failed to start: usually a client-only mod. Remove it from the server folder named above, or add it to the client-only list, then retry.
+    if "%CODE%"=="7" echo   Some file or folder names use characters that are not allowed: rename them in the server folder named above, then retry.
+)
+
+rem ---- retry from the failed step, keeping fixes made by hand -------------------
+set "CANRETRY="
+for %%C in (3 4 5 6 7) do if "%CODE%"=="%%C" set "CANRETRY=1"
+if defined CANRETRY (
+    echo.
+    echo Fix the problem first; this window can stay open. Retrying does not download the pack again,
+    echo so changes you made in the server folder are kept.
+    choice /c RN /m "Press R to retry from the step that failed, or N to stop"
+    if not errorlevel 2 (
+        set "RESUME=--resume"
+        goto :run
+    )
 )
 
 if "%CODE%"=="8" (

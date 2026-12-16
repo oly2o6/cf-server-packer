@@ -22,6 +22,10 @@ public final class Main {
               --output <dir>         where the zip goes (default: ./output)
               --work-dir <dir>       scratch folder (default: ./work)
               --keep-work            keep the work folder after a successful run
+              --resume               continue a run that stopped after the server folder was
+                                     built (missing files, bad names, failed boot test), after
+                                     fixing it by hand in work/<pack>/server; nothing is
+                                     downloaded again. Without a stopped run: a normal run
               --blocked-dir <dir>    files downloaded by hand for API-blocked mods (default: ./blocked-mods)
               --downloads-dir <dir>  also look here for hand-downloaded files (default: ~/Downloads)
               --no-cdn               don't fetch API-blocked files from the CurseForge CDN
@@ -142,6 +146,7 @@ public final class Main {
         Path output = Path.of("output");
         Path workDir = Path.of("work");
         boolean keepWork;
+        boolean resume;
         boolean allowMissing;
         Path blockedDir = Path.of("blocked-mods");
         Path downloadsDir = BlockedMods.defaultDownloads();
@@ -166,6 +171,7 @@ public final class Main {
                     case "--output" -> o.output = Path.of(value(args, ++i, a));
                     case "--work-dir" -> o.workDir = Path.of(value(args, ++i, a));
                     case "--keep-work" -> o.keepWork = true;
+                    case "--resume" -> o.resume = true;
                     case "--allow-missing" -> o.allowMissing = true;
                     case "--blocked-dir" -> o.blockedDir = Path.of(value(args, ++i, a));
                     case "--downloads-dir" -> o.downloadsDir = Path.of(value(args, ++i, a));

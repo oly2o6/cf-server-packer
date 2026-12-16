@@ -22,7 +22,10 @@ final class Packer {
     private final Main.Options o;
     private final Http http = new Http();
     private final CurseForge cf;
-    private final List<String> missing = Collections.synchronizedList(new ArrayList<>());
+    private final List<BlockedMods.Blocked> missingBlocked = new ArrayList<>();
+    private final List<String> missingGone = new ArrayList<>();
+    /** True when this run continues a stopped one (--resume found its work folder). */
+    private boolean resumed;
 
     Packer(Main.Options o) {
         this.o = o;
@@ -71,19 +74,27 @@ final class Packer {
             throw new PackException(PackException.USAGE, "Project " + modId + " (" + packName + ") is not a modpack");
         }
         System.out.println("Modpack: " + packName + " (project " + modId + ")");
+        String workName = sanitize(t.slug() != null ? t.slug() : Json.str(mod, "slug"));
 
-        // 2. pick the file
-        Map<String, Object> file;
-        if (t.fileId() != null) {
-            file = cf.getFile(modId, t.fileId());
-            if (Json.bool(file, "isServerPack", false)) {
-                long parent = Json.num(file, "parentProjectFileId", 0);
-                if (parent <= 0) throw new PackException(PackException.REMOTE, "File " + t.fileId() + " is a server pack with no parent client file");
-                System.out.println("File " + t.fileId() + " is a server pack; using its client file " + parent);
-                file = cf.getFile(modId, parent);
+        // 2. pick the file (on --resume: the one the stopped run was packing)
+        Map<String, Object> file = null;
+        Long pinned = t.fileId() == null ? null : clientFileId(modId, t.fileId());
+        Progress progress = null;
+        Path work = null;
+        if (o.resume) {
+            work = findResumable(workName, pinned);
+            if (work != null) {
+                progress = Progress.load(work, work.resolve("server"));
+                resumed = true;
+                file = cf.getFile(modId, progress.fileId);
+                System.out.println("Resuming the stopped run in " + work + " (the pack is not downloaded again)");
+            } else {
+                System.out.println("--resume: no stopped run with a finished server folder was found for this pack; "
+                        + "starting from the beginning");
             }
-        } else {
-            file = CurseForge.pickFile(cf.listFiles(modId));
+        }
+        if (file == null) {
+            file = pinned != null ? cf.getFile(modId, pinned) : CurseForge.pickFile(cf.listFiles(modId));
             if (file == null) throw new PackException(PackException.REMOTE, "Modpack has no files");
         }
         long fileId = Json.num(file, "id", 0);
@@ -91,15 +102,16 @@ final class Packer {
         System.out.println("File: " + Json.str(file, "displayName") + " (id " + fileId + ", " + releaseType(file)
                 + ", " + Json.str(file, "fileDate") + ")" + (serverPackId > 0 ? ", server pack " + serverPackId : ", no server pack"));
 
-        Path work = o.workDir.toAbsolutePath().resolve(sanitize(t.slug() != null ? t.slug() : Json.str(mod, "slug")) + "-" + fileId);
+        if (work == null) work = o.workDir.toAbsolutePath().resolve(workName + "-" + fileId);
         Path downloads = work.resolve("downloads");
         Path server = work.resolve("server");
-        Files2.deleteTree(work);
-        Files.createDirectories(downloads);
-        Files.createDirectories(server);
-
         Path clientZip = downloads.resolve("client.zip");
-        downloadProjectFile(mod, file, clientZip, "client pack");
+        if (progress == null) {
+            Files2.deleteTree(work);
+            Files.createDirectories(downloads);
+            Files.createDirectories(server);
+            downloadProjectFile(mod, file, clientZip, "client pack");
+        }
         String manifestText = Files2.readEntry(clientZip, "manifest.json");
         if (manifestText == null) throw new PackException(PackException.REMOTE, "The client pack has no manifest.json");
         Map<String, Object> manifest = Json.obj(Json.parse(manifestText));
@@ -112,7 +124,78 @@ final class Packer {
         Path java = Env.checkJava(o.java, javaNeeded, loader.mcVersion);
         System.out.println("Boot test will use bash " + bash.path() + " (" + bash.kind() + ") and Java " + java);
 
-        // 3. assemble the server folder
+        // 3. assemble the server folder (fresh runs only)
+        if (progress == null) {
+            assemble(mod, modId, manifest, clientZip, serverPackId, downloads, server, clientOnly);
+            progress = new Progress();
+            progress.projectId = modId;
+            progress.fileId = fileId;
+            progress.stage = Progress.ASSEMBLED;
+            progress.missingBlocked.addAll(missingBlocked);
+            progress.missingGone.addAll(missingGone);
+            progress.save(work, server);
+        }
+
+        // from here on, a failure can be fixed by hand in the server folder and retried with --resume
+        try {
+            finish(progress, work, server, clientOnly, mod, file, manifest, loader, packName, bash, java);
+        } catch (PackException e) {
+            if (e.exitCode == PackException.REMOTE || e.exitCode == PackException.KEY_REJECTED) throw e;
+            throw new PackException(e.exitCode, e.getMessage() + System.lineSeparator() + System.lineSeparator()
+                    + "To fix this by hand, change the server folder:" + System.lineSeparator()
+                    + "  " + server + System.lineSeparator()
+                    + "then retry from this step with --resume (pack.bat offers this). The pack is not downloaded again, "
+                    + "so your changes are kept; the boot test always runs again on a fresh copy of that folder.", e);
+        }
+
+        if (!o.keepWork) {
+            Files2.deleteTree(work);
+            try (var s = Files.list(o.workDir)) {
+                if (s.findAny().isEmpty()) Files.delete(o.workDir);
+            } catch (IOException ignored) {
+                // leave it
+            }
+        } else {
+            System.out.println("Work folder kept: " + work);
+        }
+    }
+
+    /** The client file to pack for a pinned file id (a server-pack file id maps to its client file). */
+    private long clientFileId(long modId, long fileId) {
+        Map<String, Object> f = cf.getFile(modId, fileId);
+        if (!Json.bool(f, "isServerPack", false)) return fileId;
+        long parent = Json.num(f, "parentProjectFileId", 0);
+        if (parent <= 0) throw new PackException(PackException.REMOTE, "File " + fileId + " is a server pack with no parent client file");
+        System.out.println("File " + fileId + " is a server pack; using its client file " + parent);
+        return parent;
+    }
+
+    /**
+     * The work folder of a stopped run of this pack that got as far as a finished server
+     * folder: the pinned file's, or else the most recently changed one.
+     */
+    private Path findResumable(String workName, Long pinned) throws IOException {
+        Path base = o.workDir.toAbsolutePath();
+        if (!Files.isDirectory(base)) return null;
+        List<Path> candidates = new ArrayList<>();
+        try (var s = Files.list(base)) {
+            for (Path p : s.toList()) {
+                String n = p.getFileName().toString();
+                boolean mine = pinned != null ? n.equals(workName + "-" + pinned) : n.matches(Pattern.quote(workName) + "-\\d+");
+                if (mine && Progress.load(p, p.resolve("server")) != null) candidates.add(p);
+            }
+        }
+        Path best = null;
+        for (Path p : candidates) {
+            if (best == null || Files.getLastModifiedTime(p.resolve(Progress.FILE)).compareTo(
+                    Files.getLastModifiedTime(best.resolve(Progress.FILE))) > 0) best = p;
+        }
+        return best;
+    }
+
+    /** Step 3: downloads and assembles the server folder from the server pack or the client zip. */
+    private void assemble(Map<String, Object> mod, long modId, Map<String, Object> manifest, Path clientZip, long serverPackId,
+                          Path downloads, Path server, ClientOnly clientOnly) throws Exception {
         Map<String, Object> cfManifest = null;
         Path cfZip = null;
         String overridesPrefix = null;
@@ -149,8 +232,14 @@ final class Packer {
             System.out.println("Copied overrides: " + n + " files");
             downloadManifestFiles(cfManifest, server, clientOnly);
         }
+    }
 
-        // 4. clientonly removal (jars from the server pack or overrides)
+    /** Steps 4-8, run by fresh and resumed runs alike. */
+    private void finish(Progress progress, Path work, Path server, ClientOnly clientOnly, Map<String, Object> mod,
+                        Map<String, Object> file, Map<String, Object> manifest, Loader loader, String packName,
+                        Env.Bash bash, Path java) throws Exception {
+        // 4. clientonly removal (jars from the server pack or overrides; on --resume also
+        //    anything the list gained since)
         for (Path jar : Files2.listFiles(server.resolve("mods"))) {
             String m = clientOnly.match(jar.getFileName().toString());
             if (m != null) {
@@ -173,25 +262,64 @@ final class Packer {
             }
         }
 
-        if (!missing.isEmpty()) {
-            System.err.println();
-            System.err.println(missing.size() + " required file(s) could not be downloaded:");
-            for (String m : missing) System.err.println("  - " + m);
-            if (!o.allowMissing) {
-                throw new PackException(PackException.MISSING_FILES, missing.size()
-                        + " required file(s) could not be downloaded (listed above). Download each from its link in a browser "
-                        + "and put it in " + o.blockedDir.toAbsolutePath() + " (or leave it in your Downloads folder), then rerun; "
-                        + "it is reused for every later pack. Or add client-only ones to the clientonly file, "
-                        + "or rerun with --allow-missing to pack without them. Nothing was zipped.");
+        // 5b. files that could not be downloaded
+        if (Progress.ASSEMBLED.equals(progress.stage)) {
+            List<BlockedMods.Blocked> still = new ArrayList<>();
+            for (BlockedMods.Blocked b : progress.missingBlocked) {
+                String m = clientOnly.match(b.fileName());
+                if (m != null) {
+                    System.out.println(b.fileName() + " is now on the client-only list ('" + m + "'); no longer needed");
+                } else if (Files.isRegularFile(b.dest()) && (b.sha1() == null || BlockedMods.matches(b.dest(), b.sha1()))) {
+                    System.out.println(b.fileName() + " is now in place");
+                } else {
+                    still.add(b);
+                }
             }
-            System.err.println("Continuing without them (--allow-missing).");
-        }
+            if (resumed && !still.isEmpty()) {
+                still = new BlockedMods(http, o.blockedDir.toAbsolutePath(), o.downloadsDir, !o.noCdn).resolve(still);
+            }
+            List<String> missing = new ArrayList<>();
+            for (BlockedMods.Blocked b : still) {
+                missing.add(b.modName() + "\n      file:     " + b.fileName() + "\n      download: " + b.pageUrl());
+            }
+            if (resumed && !progress.missingGone.isEmpty()) {
+                System.out.println("Warning: these files no longer exist on CurseForge and were reported when the run "
+                        + "stopped; continuing on the assumption that they were dealt with by hand:");
+                for (String g : progress.missingGone) System.out.println("  - " + g);
+            } else {
+                missing.addAll(progress.missingGone);
+            }
+            progress.missingBlocked.clear();
+            progress.missingBlocked.addAll(still);
+            progress.save(work, server);
+            if (!missing.isEmpty()) {
+                System.err.println();
+                System.err.println(missing.size() + " required file(s) could not be downloaded:");
+                for (String m : missing) System.err.println("  - " + m);
+                if (!o.allowMissing) {
+                    throw new PackException(PackException.MISSING_FILES, missing.size()
+                            + " required file(s) could not be downloaded (listed above). Download each from its link in a "
+                            + "browser and put it in " + o.blockedDir.toAbsolutePath() + " (or leave it in your Downloads "
+                            + "folder, or put it straight into the server folder's mods folder); it is reused for every "
+                            + "later pack. Or add client-only ones to the clientonly file, or rerun with --allow-missing to "
+                            + "pack without them. Nothing was zipped.");
+                }
+                System.err.println("Continuing without them (--allow-missing).");
+            }
 
-        // 6. loader files and scripts
+            // 6. loader files and scripts (not redone on --resume, so hand edits to start.sh stay)
+            loader.downloadServerFiles(http, server);
+            loader.writeScripts(server, o.memory, packName + " " + packVersion(manifest, file, packName));
+            System.out.println("Wrote start.sh, jvm_args.txt (" + o.memory + "), eula.txt; added " + loader.displayName()
+                    + " server files");
+            progress.missingBlocked.clear();
+            progress.missingGone.clear();
+            progress.stage = Progress.SERVER_FILES;
+            progress.save(work, server);
+        } else {
+            System.out.println("Loader files and start scripts were already written; keeping them as they are");
+        }
         String version = packVersion(manifest, file, packName);
-        loader.downloadServerFiles(http, server);
-        loader.writeScripts(server, o.memory, packName + " " + version);
-        System.out.println("Wrote start.sh, jvm_args.txt (" + o.memory + "), eula.txt; added " + loader.displayName() + " server files");
 
         // 6b. every file and folder name may only use Files2.ALLOWED
         List<String> badNames = Files2.badNames(server);
@@ -205,8 +333,9 @@ final class Packer {
         }
         System.out.println("Name check passed: every file and folder name uses only " + Files2.ALLOWED);
 
-        // 7. boot test on a copy
+        // 7. boot test on a fresh copy
         Path testDir = work.resolve("boot-test");
+        Files2.deleteTree(testDir);
         BootTest.run(server, testDir, bash, java, o.testTimeout, work.resolve("boot-test.log"), o.verbose);
         Files2.deleteTree(testDir);
 
@@ -216,17 +345,6 @@ final class Packer {
         System.out.println("Created " + zip + " (" + (Files.size(zip) / 1024 / 1024) + " MB)");
         Path payload = Payload.write(http, cf, mod, file, o.output.toAbsolutePath(), sanitize(packName) + "_payload");
         System.out.println("Created " + payload + " (resource library fields and icon)");
-
-        if (!o.keepWork) {
-            Files2.deleteTree(work);
-            try (var s = Files.list(o.workDir)) {
-                if (s.findAny().isEmpty()) Files.delete(o.workDir);
-            } catch (IOException ignored) {
-                // leave it
-            }
-        } else {
-            System.out.println("Work folder kept: " + work);
-        }
     }
 
     /**
@@ -329,7 +447,7 @@ final class Packer {
         for (long fid : fileIds) {
             Map<String, Object> f = files.get(fid);
             if (f == null) {
-                missing.add("file " + fid + " no longer exists on CurseForge");
+                missingGone.add("file " + fid + " no longer exists on CurseForge");
                 continue;
             }
             Map<String, Object> mod = mods.get(Json.num(f, "modId", -1));
@@ -395,10 +513,7 @@ final class Packer {
         }
 
         BlockedMods bm = new BlockedMods(http, o.blockedDir.toAbsolutePath(), o.downloadsDir, !o.noCdn);
-        for (BlockedMods.Blocked b : bm.resolve(blocked)) {
-            missing.add(b.modName() + "\n      file:     " + b.fileName()
-                    + "\n      download: " + b.pageUrl());
-        }
+        missingBlocked.addAll(bm.resolve(blocked));
     }
 
     private static String slugPath(Map<String, Object> mod) {
