@@ -113,6 +113,6 @@ IF IT FAILS
                                  CURSEFORGE_API_KEY. Never set it with double quotes
                                  in PowerShell or bash: the $ parts get lost.
   - file or folder names         a name uses something other than A-Z a-z 0-9
-    (exit code 7)                - _ . + ' & ( ) [ ] and space (e.g. an accent,
+    (exit code 7)                - _ . + ' & ( ) [ ] ! $ , and space (e.g. an accent,
                                  #, ; or emoji). Every one is listed with the
                                  character at fault.

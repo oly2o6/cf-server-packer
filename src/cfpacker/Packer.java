@@ -307,11 +307,10 @@ final class Packer {
                 System.err.println("Continuing without them (--allow-missing).");
             }
 
-            // 6. loader files and scripts (not redone on --resume, so hand edits to start.sh stay)
-            loader.downloadServerFiles(http, server);
+            // 6. install the loader and write the start scripts (not redone on --resume, so hand edits stay)
+            loader.install(http, server, java, o.verbose);
             loader.writeScripts(server, o.memory, packName + " " + packVersion(manifest, file, packName));
-            System.out.println("Wrote start.sh, jvm_args.txt (" + o.memory + "), eula.txt; added " + loader.displayName()
-                    + " server files");
+            System.out.println("Wrote start.sh, start.bat, jvm_args.txt (" + o.memory + "), eula.txt for " + loader.displayName());
             progress.missingBlocked.clear();
             progress.missingGone.clear();
             progress.stage = Progress.SERVER_FILES;

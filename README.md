@@ -165,12 +165,15 @@ by every later pack that needs the same file.
    from the manifest, the server pack or overrides; this includes backup mods), and
    `resourcepacks/`, `shaderpacks/`, `options.txt`, plus every path on a `remove:` line of
    the list (currently `config/fancymenu` and `kubejs/assets`).
-6. **Add server files:** the Forge / NeoForge / Quilt installer, or Fabric's server
-   launcher (any installer the server pack shipped is removed first, so there is exactly
-   one); a `start.sh`; `jvm_args.txt`; and `eula.txt` with `eula=true` (the EULA is
-   accepted on your behalf).
+6. **Install the loader and add server files:** the official Forge / NeoForge / Fabric /
+   Quilt installer is run into the server folder (with the Java the pack needs), so the
+   zip already holds `libraries/`, the Minecraft server jar and the loader's launch files;
+   the installer is then deleted, along with any installer the server pack shipped and the
+   installer's own `run.sh` / `run.bat` / `user_jvm_args.txt`. Then `start.sh`,
+   `start.bat`, `jvm_args.txt`, and `eula.txt` with `eula=true` (the EULA is accepted on
+   your behalf). The installer's output is in `<work>/loader-install.log`.
 7. **Name check, then boot test:** every file and folder name in the server must use only
-   `A-Z a-z 0-9 - _ . + ' & ( ) [ ]` and spaces; otherwise the run stops before the boot test with exit code 7 and
+   `A-Z a-z 0-9 - _ . + ' & ( ) [ ] ! $ ,` and spaces; otherwise the run stops before the boot test with exit code 7 and
    lists each offending path with its bad characters. Then the folder is copied to `<work>/boot-test/`, the copy's
    `server.properties` gets a free port, and `start.sh` is run. When the server prints
    `Done (` the packer sends `stop` and requires exit code 0. A crash, a timeout or a
@@ -191,22 +194,30 @@ by every later pack that needs the same file.
 ### The generated server
 
 ```
-start.sh        run with: bash start.sh   (also marked executable in the zip)
-jvm_args.txt    JVM flags, one per line (default -Xms4G / -Xmx4G); edit to change memory
+start.sh        Linux/macOS: bash start.sh   (also marked executable in the zip)
+start.bat       Windows: double-click or run start.bat
+jvm_args.txt    JVM flags, one per line (default -Xms4G / -Xmx4G); read by both scripts
 eula.txt        eula=true
-forge-installer.jar | neoforge-installer.jar | quilt-installer.jar | fabric-server-launch.jar
+libraries/      the installed loader and Minecraft libraries
+forge-*.jar | fabric-server-launch.jar + server.jar | quilt-server-launch.jar + server.jar
 mods/, config/, ... from the pack
 ```
 
-On its first run `start.sh` installs the loader (Forge/NeoForge/Quilt) and creates
-`.loader-installed`; later runs skip that. Set `JAVA` to choose the Java binary:
+The loader is fully installed: the scripts only launch the server, with no download or
+install on first start. Set `JAVA` to choose the Java binary:
 
 ```bash
 JAVA=/usr/lib/jvm/java-21/bin/java bash start.sh
 ```
 
-Modern Forge (1.17+) and NeoForge launch through
-`@libraries/.../unix_args.txt`; older Forge, Fabric and Quilt launch their jar.
+```bat
+set JAVA=C:\Program Files\Java\jdk-21\bin\java.exe
+start.bat
+```
+
+Modern Forge (1.17+) and NeoForge launch through `@libraries/.../unix_args.txt`
+(`win_args.txt` in start.bat); older and 1.20.3+ Forge launch their `forge-*.jar`, Fabric
+and Quilt their server launcher.
 
 ## The clientonly file
 

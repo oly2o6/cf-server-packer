@@ -95,30 +95,38 @@ easy to change; say which you want different.
 
 ## Server files
 
-15. **Install on first run, not at pack time.** The zip carries the loader installer;
-    `start.sh` runs it the first time and writes `.loader-installed`. The zip stays small
-    and platform-neutral, and the boot test exercises the exact first-run path a customer
-    hits. Downside: first start needs internet access to Mojang/Forge/NeoForge/Quilt
-    servers. (Fabric needs no install step; its server launcher downloads what it needs on
-    first start.)
+15. **The loader is installed at pack time** (changed in 1.0.5; it used to install on
+    first start). The zip must be runnable as it is and recognisable by the hosting
+    system, so the official installer runs into the server folder during packing:
+    Forge/NeoForge `--installServer`, Fabric's installer `server ... -downloadMinecraft`,
+    Quilt's `install server ... --download-server`. The zip then holds `libraries/`, the
+    Minecraft server jar and the launch jar or args files, and starts without internet
+    access to Mojang/Forge/Fabric servers. The installer runs with the Java the pack needs
+    (the same one as the boot test) and its output goes to `<work>/loader-install.log`;
+    a failed install stops the run with exit 3 and its last lines. The installer jar, its
+    `*installer*.log`, and the `run.sh` / `run.bat` / `user_jvm_args.txt` it writes (if
+    the pack didn't ship them) are deleted, so `start.sh` / `start.bat` / `jvm_args.txt`
+    are the only launch files. The launch target is read from what the installer left:
+    the args file if present, else a `forge-*.jar` (preferring `-shim`, then
+    `-universal`); if neither exists the run stops rather than zipping an unstartable
+    server. Zips are larger (the libraries add roughly 30-80 MB).
 16. **4G default memory**, written as both `-Xms4G` and `-Xmx4G` in `jvm_args.txt`
     (`--memory` changes both). `start.sh` reads that file in the shell rather than with
     `@jvm_args.txt`, because Java 8 does not support `@argfiles`.
 17. **Existing start scripts in server packs are left in place** (`startserver.sh`,
     `run.sh`, `.bat` files, `user_jvm_args.txt`, ...). The one exception is a file named
-    exactly `start.sh`, which is overwritten by the generated one so every zip has the
+    exactly `start.sh` or `start.bat`, which is overwritten by the generated one so every zip has the
     same entry point.
 18. **start.sh is marked executable in the zip.** The brief expected it could not be:
     `java.util.zip` indeed cannot set unix permissions, but the JDK's zip *file system*
     can (`enablePosixFileAttributes`), so the zip stores `rwxr-xr-x` for every `*.sh`
     file and `rw-r--r--` for other files. `bash start.sh` works either way, and
     extractors that ignore unix permissions (e.g. Windows Explorer) will drop the bit.
-19. **Loader files are named uniformly:** `forge-installer.jar`, `neoforge-installer.jar`,
-    `quilt-installer.jar`, `fabric-server-launch.jar`. The Forge installer for 1.7-1.9 is
-    found by trying the `<mc>-<forge>-<mc>` artifact name if `<mc>-<forge>` is not found.
-    Old Forge (below 1.17) is launched with the first `forge-*.jar` that is not the
-    installer. Fabric uses the newest stable Fabric installer version; Quilt the newest
-    released Quilt installer.
+19. **Installer versions:** the Forge installer for 1.7-1.9 is found by trying the
+    `<mc>-<forge>-<mc>` artifact name if `<mc>-<forge>` is not found. Fabric uses the
+    newest stable Fabric installer; Quilt the newest released Quilt installer. Both
+    scripts are generated: `start.sh` (LF) and `start.bat` (CRLF), reading the same
+    `jvm_args.txt` (start.bat with `for /f eol=#`, so comment lines are skipped).
 20. **NeoForge for 1.20.1** comes from `net/neoforged/forge/1.20.1-<v>`; every other
     Minecraft version from `net/neoforged/neoforge/<v>`. A loader id like
     `neoforge-1.20.1-47.1.106` has the Minecraft prefix stripped.
@@ -154,7 +162,7 @@ easy to change; say which you want different.
     so the zip) keeps the pack's own `server.properties`, or none.
 28. **Pass criteria:** a line containing `Done (`, then `stop` sent on stdin, then exit
     code 0 within 3 minutes. Load timeout 15 minutes by default (`--test-timeout`); the
-    first boot includes the loader install and world generation.
+    first boot includes world generation (the loader is already installed).
 29. **On failure** the last 80 lines are printed, the full log is at
     `<work>/boot-test.log`, and the whole work folder (including the test copy) is kept.
     The packer deletes the test copy only after a pass.
@@ -245,12 +253,12 @@ easy to change; say which you want different.
 42. **One loader installer per zip.** Server packs sometimes ship their own installer
     (ATM10: `neoforge-21.1.268-installer.jar`). Any `forge/neoforge/quilt/fabric ...
     installer*.jar`, `installer.jar` or Fabric server launcher in the server-folder root
-    is deleted before the uniformly named one is added, so `start.sh` and the zip agree on
-    a single installer. The pack's own start scripts (`startserver.sh` etc.) still stay
+    is deleted before the loader is installed. Since 1.0.5 (item 15) the zip contains no
+    installer at all. The pack's own start scripts (`startserver.sh` etc.) still stay
     (item 17).
 43. **Name check (exit 7).** After all files are in place (clientonly removal, `remove:`
     paths, loader files and scripts) and before the boot test, every file and folder name
-    may only use `A-Z a-z 0-9 - _ . + ' & ( ) [ ]` and the plain space. Anything else
+    may only use `A-Z a-z 0-9 - _ . + ' & ( ) [ ] ! $ ,` and the plain space (`!`, `$` and `,` added in 1.0.5). Anything else
     (accented or non-Latin letters, emoji, `#`, `;`, `!`, `,`, `@`, `$`, `%`, `=`, `~`,
     `{}`, tabs and other control characters) fails the run with every offending path listed
     and the characters named. A rejected folder is listed once, not its contents. Nothing is
