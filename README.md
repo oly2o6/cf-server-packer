@@ -168,7 +168,8 @@ by every later pack that needs the same file.
 6. **Install the loader and add server files:** the official Forge / NeoForge / Fabric /
    Quilt installer is run into the server folder (with the Java the pack needs), so the
    zip already holds `libraries/`, the Minecraft server jar and the loader's launch files;
-   the installer is then deleted, along with any installer the server pack shipped and the
+   every `.sh` / `.bat` the pack shipped in the folder root is removed first, so the
+   generated scripts are the only ones. The installer is then deleted, along with any installer the server pack shipped and the
    installer's own `run.sh` / `run.bat` / `user_jvm_args.txt`. Then `start.sh`,
    `start.bat`, `jvm_args.txt`, and `eula.txt` with `eula=true` (the EULA is accepted on
    your behalf). The installer's output is in `<work>/loader-install.log`.

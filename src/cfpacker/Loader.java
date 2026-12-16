@@ -123,6 +123,10 @@ public final class Loader {
                 if (isLoaderInstaller(n)) {
                     Files.delete(p);
                     System.out.println("Removed the server pack's own loader file " + n);
+                } else if (n.toLowerCase().matches(".*\\.(sh|bat)")) {
+                    // start.sh / start.bat written below are the only start scripts in the zip
+                    Files.delete(p);
+                    System.out.println("Removed the server pack's own script " + n);
                 }
             }
         }

@@ -113,10 +113,11 @@ easy to change; say which you want different.
 16. **4G default memory**, written as both `-Xms4G` and `-Xmx4G` in `jvm_args.txt`
     (`--memory` changes both). `start.sh` reads that file in the shell rather than with
     `@jvm_args.txt`, because Java 8 does not support `@argfiles`.
-17. **Existing start scripts in server packs are left in place** (`startserver.sh`,
-    `run.sh`, `.bat` files, `user_jvm_args.txt`, ...). The one exception is a file named
-    exactly `start.sh` or `start.bat`, which is overwritten by the generated one so every zip has the
-    same entry point.
+17. **The pack's own start scripts are removed** (since 1.0.6): every `.sh` and `.bat` file
+    in the server-folder root (`startserver.sh`, `run.bat`, `install_java.sh`, ...) is
+    deleted before the loader is installed, so the generated `start.sh` / `start.bat` are
+    the only scripts and the hosting system can't pick the wrong one. Scripts in subfolders,
+    `.ps1` files and settings files such as `user_jvm_args.txt` or `variables.txt` stay.
 18. **start.sh is marked executable in the zip.** The brief expected it could not be:
     `java.util.zip` indeed cannot set unix permissions, but the JDK's zip *file system*
     can (`enablePosixFileAttributes`), so the zip stores `rwxr-xr-x` for every `*.sh`
