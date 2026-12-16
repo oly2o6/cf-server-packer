@@ -193,17 +193,17 @@ final class Packer {
         loader.writeScripts(server, o.memory, packName + " " + version);
         System.out.println("Wrote start.sh, jvm_args.txt (" + o.memory + "), eula.txt; added " + loader.displayName() + " server files");
 
-        // 6b. every file and folder name must be plain A-Z a-z 0-9 - _ .
+        // 6b. every file and folder name may only use Files2.ALLOWED
         List<String> badNames = Files2.badNames(server);
         if (!badNames.isEmpty()) {
             StringBuilder b = new StringBuilder(badNames.size() + " file or folder name(s) contain characters other than "
-                    + "A-Z, a-z, 0-9, '-', '_' and '.'. The build was stopped before the boot test. Rename or remove:");
+                    + Files2.ALLOWED + ". The build was stopped before the boot test. Rename or remove:");
             for (String p : badNames) b.append("\n  - ").append(p).append("   [").append(Files2.badChars(p)).append("]");
             b.append("\nPaths are relative to the server folder; a folder listed here is reported once, not its contents. "
                     + "Nothing was zipped.");
             throw new PackException(PackException.BAD_NAMES, b.toString());
         }
-        System.out.println("Name check passed: every file and folder name uses only A-Z a-z 0-9 - _ .");
+        System.out.println("Name check passed: every file and folder name uses only " + Files2.ALLOWED);
 
         // 7. boot test on a copy
         Path testDir = work.resolve("boot-test");

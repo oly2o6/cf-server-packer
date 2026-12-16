@@ -82,7 +82,7 @@ if "%CODE%"=="0" (
     if "%CODE%"=="4" echo   Some mods could not be downloaded: download them from the links above into the blocked-mods folder, then run again.
     if "%CODE%"=="5" echo   A program is missing on this PC: install what the message above names, then run again.
     if "%CODE%"=="6" echo   The server failed to start: usually a client-only mod. Add it to clientonly.txt and run again.
-    if "%CODE%"=="7" echo   Some file or folder names use characters other than A-Z a-z 0-9 - _ . : they are listed above.
+    if "%CODE%"=="7" echo   Some file or folder names use characters that are not allowed: they are listed above.
 )
 
 echo.

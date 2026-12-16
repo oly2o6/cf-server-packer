@@ -23,11 +23,14 @@ public final class Files2 {
     private Files2() {}
 
     /** The only characters allowed in a file or folder name of the server. */
-    static final java.util.regex.Pattern SAFE_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]+");
+    static final java.util.regex.Pattern SAFE_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9._\\-+'&()\\[\\] ]+");
+
+    /** The allowed characters, for messages. */
+    public static final String ALLOWED = "A-Z a-z 0-9 - _ . + ' & ( ) [ ] and space";
 
     /**
      * Server-relative paths (forward slashes) of every file or folder whose own name has a
-     * character other than A-Z, a-z, 0-9, '-', '_' or '.'. The contents of a rejected folder
+     * character outside {@link #ALLOWED}. The contents of a rejected folder
      * are not listed separately. Sorted.
      */
     public static List<String> badNames(Path root) throws IOException {
