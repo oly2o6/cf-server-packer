@@ -22,10 +22,68 @@ public final class CurseForge {
 
     private final Http http;
     private final String apiKey;
+    private final String keySource;
+    private final String keyNote;
 
     public CurseForge(Http http, String apiKey) {
+        this(http, apiKey, null, null);
+    }
+
+    public CurseForge(Http http, String apiKey, String keySource, String keyNote) {
         this.http = http;
         this.apiKey = apiKey;
+        this.keySource = keySource;
+        this.keyNote = keyNote;
+    }
+
+    /** Usual length of a CurseForge API key (they look like bcrypt hashes: "$2a$10$" + 53 more). */
+    static final int KEY_LENGTH = 60;
+
+    /** Trims whitespace, then removes one pair of matching surrounding quotes (" or '). */
+    static String normalizeKey(String key) {
+        String k = key.strip();
+        if (k.length() >= 2 && (k.charAt(0) == '"' || k.charAt(0) == '\'') && k.charAt(k.length() - 1) == k.charAt(0)) {
+            k = k.substring(1, k.length() - 1).strip();
+        }
+        return k;
+    }
+
+    /**
+     * What a person can check without the key being shown: where it came from, whether it is
+     * present, its length, and only its first and last 2 characters (none for keys under 10).
+     */
+    static String describeKey(String key, String source, String note) {
+        StringBuilder b = new StringBuilder("Key used: from ").append(source == null ? "--api-key / CURSEFORGE_API_KEY" : source);
+        if (key == null || key.isEmpty()) return b.append(", but it is empty.").toString();
+        b.append(", ").append(key.length()).append(" characters");
+        if (key.length() >= 10) {
+            b.append(", starts \"").append(key, 0, 2).append("\", ends \"").append(key.substring(key.length() - 2)).append('"');
+        }
+        if (note != null) b.append(" (").append(note).append(')');
+        return b.append('.').toString();
+    }
+
+    private PackException apiError(IOException e) {
+        if (e instanceof Http.StatusException se && (se.status == 401 || se.status == 403)) {
+            String nl = System.lineSeparator();
+            StringBuilder m = new StringBuilder("CurseForge rejected the API key (HTTP " + se.status + ").").append(nl)
+                    .append("  ").append(describeKey(apiKey, keySource, keyNote)).append(nl)
+                    .append("  A CurseForge key is normally " + KEY_LENGTH + " characters and starts with \"$\".").append(nl);
+            if (apiKey.length() < KEY_LENGTH || !apiKey.startsWith("$")) {
+                m.append("  This key is shorter or does not start with \"$\": parts starting with \"$\" were probably")
+                        .append(nl).append("  lost when it was set. Shells treat $... as a variable inside double quotes:")
+                        .append(nl).append("    PowerShell: $env:CURSEFORGE_API_KEY = '<key>'   (single quotes, not double)")
+                        .append(nl).append("    bash:       export CURSEFORGE_API_KEY='<key>'   (single quotes, not double)")
+                        .append(nl).append("  pack.bat offers to enter the key again after this error; typed there, the $ characters are kept.");
+            } else if (apiKey.length() > KEY_LENGTH) {
+                m.append("  This key is longer than usual: check for extra characters pasted with it.");
+            } else {
+                m.append("  The key has the right shape, so it is probably old or wrong: it may have been regenerated")
+                        .append(nl).append("  in the CurseForge console (console.curseforge.com). Get the current key and set it again.");
+            }
+            return new PackException(PackException.KEY_REJECTED, m.toString(), e);
+        }
+        return new PackException(PackException.REMOTE, "CurseForge API request failed: " + e.getMessage(), e);
     }
 
     private Object get(String path) {
@@ -42,14 +100,6 @@ public final class CurseForge {
         } catch (IOException e) {
             throw apiError(e);
         }
-    }
-
-    private static PackException apiError(IOException e) {
-        if (e instanceof Http.StatusException se && (se.status == 401 || se.status == 403)) {
-            return new PackException(PackException.REMOTE,
-                    "CurseForge rejected the API key (HTTP " + se.status + "). Check --api-key / CURSEFORGE_API_KEY.", e);
-        }
-        return new PackException(PackException.REMOTE, "CurseForge API request failed: " + e.getMessage(), e);
     }
 
     /** Resolves a modpack slug to its project id. */

@@ -11,6 +11,7 @@ public class PackException extends RuntimeException {
     public static final int ENVIRONMENT = 5;
     public static final int BOOT_TEST = 6;
     public static final int BAD_NAMES = 7;
+    public static final int KEY_REJECTED = 8;
 
     public final int exitCode;
 

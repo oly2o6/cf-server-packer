@@ -133,6 +133,10 @@ public final class Main {
     static final class Options {
         String modpack;
         String apiKey;
+        /** Where the key came from, for error messages. */
+        String apiKeySource;
+        /** What normalizeKey changed, or null. */
+        String apiKeyNote;
         Path clientOnly = Path.of("clientonly.txt");
         String clientOnlyUrl = ClientOnly.DEFAULT_URL;
         Path output = Path.of("output");
@@ -184,9 +188,22 @@ public final class Main {
                 }
             }
             if (o.modpack == null) usage("Missing <modpack> link or project id");
-            if (o.apiKey == null || o.apiKey.isBlank()) o.apiKey = System.getenv("CURSEFORGE_API_KEY");
+            o.apiKeySource = "--api-key";
             if (o.apiKey == null || o.apiKey.isBlank()) {
-                usage("No CurseForge API key: pass --api-key or set CURSEFORGE_API_KEY");
+                o.apiKey = System.getenv("CURSEFORGE_API_KEY");
+                o.apiKeySource = "the CURSEFORGE_API_KEY environment variable";
+            }
+            if (o.apiKey == null || o.apiKey.isBlank()) {
+                usage("No CurseForge API key: pass --api-key or set CURSEFORGE_API_KEY"
+                        + (o.apiKey == null ? "" : " (CURSEFORGE_API_KEY is set but contains only spaces)"));
+            }
+            String cleaned = CurseForge.normalizeKey(o.apiKey);
+            if (!cleaned.equals(o.apiKey)) {
+                boolean spaces = !o.apiKey.strip().equals(o.apiKey);
+                boolean quotes = cleaned.length() < o.apiKey.strip().length();
+                o.apiKeyNote = (spaces && quotes ? "spaces and surrounding quotes" : quotes ? "surrounding quotes" : "spaces")
+                        + " were removed from it";
+                o.apiKey = cleaned;
             }
             return o;
         }

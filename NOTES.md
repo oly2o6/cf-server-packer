@@ -267,3 +267,15 @@ easy to change; say which you want different.
     last packaged number (it is not a released package). Old zips in `dist\` are kept.
     The jar keeps its plain name inside the package because pack.bat looks for
     `cf-server-packer.jar`.
+45. **Rejected API key (exit 8, was 3).** Measured against CurseForge: the right key gives
+    200, with a trailing space too; the key in double quotes, the fragment PowerShell or
+    bash double quotes leave (`$2a`, `$10`, `$Ab...` are read as empty variables, so a
+    60-character key becomes about 30-50), and an old key of the right length all give
+    403. So the key is trimmed and one pair of surrounding quotes is removed before use,
+    and a 401/403 explains what it saw: the source (`--api-key` or the environment
+    variable), length, and first and last 2 characters only (none under 10 characters).
+    It then points at `$` quoting if the key is short or doesn't start with `$`, or at a
+    regenerated key if it has the normal 60-character shape. An empty or blank key is
+    caught earlier (exit 2). pack.bat offers to enter a new key after exit 8 and retries
+    the same pack; before, a saved wrong key could only be fixed by hand in the Windows
+    environment variables dialog. Network errors keep exit 3.

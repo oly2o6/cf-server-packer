@@ -26,7 +26,7 @@ final class Packer {
 
     Packer(Main.Options o) {
         this.o = o;
-        this.cf = new CurseForge(http, o.apiKey);
+        this.cf = new CurseForge(http, o.apiKey, o.apiKeySource, o.apiKeyNote);
     }
 
     /** A parsed command-line modpack reference. */

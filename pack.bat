@@ -43,13 +43,12 @@ if not defined RUNJAVA (
 )
 
 rem ---- CurseForge API key -------------------------------------------------
+rem The key is typed here, not in a PowerShell or bash command, so its $ characters
+rem are kept exactly as pasted.
 if defined CURSEFORGE_API_KEY goto :have_key
 echo No CurseForge API key is set up on this PC yet.
-set /p "CURSEFORGE_API_KEY=Paste your CurseForge API key and press Enter: "
-if not defined CURSEFORGE_API_KEY goto :end_fail
-choice /c YN /m "Save the key on this PC so you are not asked again"
-if errorlevel 2 goto :have_key
-setx CURSEFORGE_API_KEY "%CURSEFORGE_API_KEY%" >nul && echo Saved.
+call :enter_key
+if errorlevel 1 goto :end_fail
 :have_key
 
 rem ---- ask for the modpack and run ------------------------------------------
@@ -60,6 +59,7 @@ set /p "URL=Paste the CurseForge modpack link and press Enter: "
 if not defined URL goto :ask
 set "URL=%URL:"=%"
 
+:run
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"') do set "STAMP=%%T"
 set "LOG=logs\pack_%STAMP%.log"
 echo.
@@ -78,17 +78,39 @@ if "%CODE%"=="0" (
     echo FAILED with exit code %CODE%. The reason is above and in the log:
     echo   %~dp0%LOG%
     if "%CODE%"=="2" echo   Check the link: it must be a CurseForge modpack page, like https://www.curseforge.com/minecraft/modpacks/name
-    if "%CODE%"=="3" echo   CurseForge could not be reached or rejected the API key. Check your internet and the key, then run again.
+    if "%CODE%"=="3" echo   CurseForge could not be reached. Check your internet connection, then run again.
+    if "%CODE%"=="8" echo   CurseForge rejected the API key: the lines above say what looks wrong with it.
     if "%CODE%"=="4" echo   Some mods could not be downloaded: download them from the links above into the blocked-mods folder, then run again.
     if "%CODE%"=="5" echo   A program is missing on this PC: install what the message above names, then run again.
     if "%CODE%"=="6" echo   The server failed to start: usually a client-only mod. Add it to clientonly.txt and run again.
     if "%CODE%"=="7" echo   Some file or folder names use characters that are not allowed: they are listed above.
 )
 
+if "%CODE%"=="8" (
+    echo.
+    choice /c YN /m "Enter a new API key now and try this modpack again"
+    if not errorlevel 2 (
+        call :enter_key
+        if not errorlevel 1 goto :run
+    )
+)
+
 echo.
 choice /c YN /m "Pack another modpack"
 if errorlevel 2 goto :eof
 goto :ask
+
+rem ---- asks for a key, offers to save it; errorlevel 1 if nothing was entered ----
+:enter_key
+set "NEWKEY="
+set /p "NEWKEY=Paste your CurseForge API key and press Enter: "
+if not defined NEWKEY exit /b 1
+set "CURSEFORGE_API_KEY=%NEWKEY%"
+set "NEWKEY="
+choice /c YN /m "Save the key on this PC so you are not asked again"
+if errorlevel 2 exit /b 0
+setx CURSEFORGE_API_KEY "%CURSEFORGE_API_KEY%" >nul && echo Saved.
+exit /b 0
 
 :end_fail
 echo.

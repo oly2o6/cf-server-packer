@@ -93,6 +93,12 @@ IF IT FAILS
                                  the files into the "blocked-mods" folder, run again
   - boot test failed             usually a client-only mod crashing the server;
                                  add it to the client-only list on GitHub
+  - CurseForge rejected the      the message says the key's length and what looks
+    API key (exit code 8)        wrong. pack.bat offers to enter a new key. To
+                                 change or remove a saved key by hand: Start ->
+                                 "Edit environment variables for your account" ->
+                                 CURSEFORGE_API_KEY. Never set it with double quotes
+                                 in PowerShell or bash: the $ parts get lost.
   - file or folder names         a name uses something other than A-Z a-z 0-9
     (exit code 7)                - _ . + ' & ( ) [ ] and space (e.g. an accent,
                                  #, ; or emoji). Every one is listed with the
